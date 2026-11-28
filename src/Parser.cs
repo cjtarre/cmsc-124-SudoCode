@@ -238,7 +238,9 @@ class Parser {
         while (Match(TokenType.OR, TokenType.XOR)) {    // left associative
             Token op = Previous();
             Expr right = LogicalAnd();                  // drop down to the next precedence level to parse the right-hand side of the logical operation
-            expr = new Expr.Binary(expr, op, right);    // build a new binary expression node with the left and right operands and the operator
+            expr = op.Type == TokenType.OR
+                ? new Expr.Logical(expr, op, right)
+                : new Expr.Binary(expr, op, right);
         }
         return expr;
     }
@@ -247,7 +249,7 @@ class Parser {
         while (Match(TokenType.AND)) {
             Token op = Previous();
             Expr right = LogicalNot();
-            expr = new Expr.Binary(expr, op, right);
+            expr = new Expr.Logical(expr, op, right);
         }
         return expr;
     }

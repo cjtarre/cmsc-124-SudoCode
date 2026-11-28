@@ -177,6 +177,20 @@ class Evaluator {
             }
 
 
+            case Expr.Logical l:
+            {
+                var left = Evaluate(l.Left);
+
+                // Skip the right operand when the result is already known.
+                if (l.Operator.Type == TokenType.AND)
+                    return IsTruthy(left) && IsTruthy(Evaluate(l.Right));
+
+                if (l.Operator.Type == TokenType.OR)
+                    return IsTruthy(left) || IsTruthy(Evaluate(l.Right));
+
+                throw Error($"Logical operator not implemented: {l.Operator.Lexeme}", l.Operator);
+            }
+
             case Expr.Binary b:
             {
                 var left = Evaluate(b.Left);
