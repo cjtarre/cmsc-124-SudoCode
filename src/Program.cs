@@ -70,22 +70,22 @@ static ExitCode REPL() {
         
 		buffer.AppendLine(line); // add current to pending source code.
 
-        // Split the line into words to detect block delimiters.
-        foreach (string word in line.Split(
-            [' ', '\t', '\r', '\n'],
-            StringSplitOptions.RemoveEmptyEntries
-        )) {
-            // A new BEGIN opens another block.
-            if (word.Equals("BEGIN", StringComparison.OrdinalIgnoreCase))
-                blockDepth++;
+        // Scan the pending input to identify actual block delimiters.
+        var scanErrors = new ErrorHandler();
+        var tokens = new Scanner(buffer.ToString(), scanErrors).Run();
 
-            // END closes the most recent open block.
-            else if (word.Equals("END", StringComparison.OrdinalIgnoreCase))
+        blockDepth = 0;
+
+        foreach (var token in tokens) {
+            if (token.Type == TokenType.BEGIN)
+                blockDepth++;
+            else if (token.Type == TokenType.END)
                 blockDepth--;
         }
 
-        // Wait for more input while a block remains open.
-        if (blockDepth > 0) continue;
+        // Wait for more input only when scanning succeeds
+        // and a block remains open.
+        if (!scanErrors.HasErrors && blockDepth > 0) continue;
 
         // Parse and execute the complete input using the shared environment.
         Execute(buffer.ToString(), Stage.Repl, environment);
