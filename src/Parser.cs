@@ -297,13 +297,38 @@ class Parser {
         return Power();
     }
     private Expr Power() {
-        Expr expr = Primary();
+        Expr expr = Call();
         if (Match(TokenType.EXP)) {
             Token op = Previous();
             Expr right = Power(); 
             expr = new Expr.Binary(expr, op, right);
         }
         return expr;
+    }
+
+    // Parse subroutine calls after the callee expression.
+    private Expr Call() {
+        Expr expr = Primary();
+
+        while (Match(TokenType.LEFT_PAREN))
+            expr = FinishCall(expr);
+
+        return expr;
+    }
+
+    // Parse the argument list and closing parenthesis.
+    private Expr FinishCall(Expr callee) {
+        List<Expr> args = [];
+
+        if (!Check(TokenType.RIGHT_PAREN)) {
+            do {
+                args.Add(Expression());
+            } while (Match(TokenType.COMMA));
+        }
+
+        Token paren = Consume(TokenType.RIGHT_PAREN, "Expected ')' after arguments.");
+
+        return new Expr.Call(callee, paren, args);
     }
 
     // evaluates the atomic items in the grammar (literals, identifiers, and parenthesized expressions)
