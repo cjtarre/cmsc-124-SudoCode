@@ -1,5 +1,5 @@
 // Represent a user-defined function or procedure at runtime.
-class UserCallable {
+class UserCallable : ICallable {
     public Statement.Subroutine Declaration { get; }
 
     // Retain the defining environment for lexical scope.
@@ -14,6 +14,11 @@ class UserCallable {
     }
 
     public int Arity => Declaration.Parameters.Count;
+
+    public object? Call(
+        Evaluator evaluator,
+        IReadOnlyList<object?> arguments
+    ) => evaluator.ExecuteSubroutine(this, arguments);
 
     public override string ToString() =>
         $"<{Declaration.Type.ToString().ToLowerInvariant()} {Declaration.Name.Lexeme}>";
