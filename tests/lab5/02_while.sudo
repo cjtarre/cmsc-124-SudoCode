@@ -1,0 +1,27 @@
+>> Count from 1 to 3.
+INITIALIZE i <- 1
+
+WHILE i <= 3 DO
+    PRINT i
+    SET i <- i + 1
+END WHILE
+>> expect: 1
+>> expect: 2
+>> expect: 3
+
+>> A false condition skips the body.
+WHILE FALSE DO
+    PRINT "unexpected"
+END WHILE
+
+>> Combine repetition and conditionals.
+INITIALIZE n <- 1
+
+WHILE n <= 4 DO
+    IF n MOD 2 = 0 THEN
+        PRINT n
+    END IF
+    SET n <- n + 1
+END WHILE
+>> expect: 2
+>> expect: 4

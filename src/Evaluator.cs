@@ -113,9 +113,88 @@ class Evaluator {
                 Evaluate(s.Value);
                 break;
 
+            // Execute only the selected conditional branch.
+            case Statement.If s:
+                if (IsTruthy(Evaluate(s.Condition)))
+                    Execute(s.ThenBranch);
+                else if (s.ElseBranch is not null)
+                    Execute(s.ElseBranch);
+                break;
+
+            // Check the condition before each iteration.
+            case Statement.While s:
+                while (IsTruthy(Evaluate(s.Condition)))
+                    Execute(s.Body);
+                break;
+
+            case Statement.For s:
+                ExecuteFor(s);
+                break;
+
+            // Execute the body at least once before checking the condition.
+            case Statement.Repeat s:
+                do {
+                    Execute(s.Body);
+                } while (!IsTruthy(Evaluate(s.Condition)));
+                break;
+
             case Statement.Block s:
                 ExecuteBlock(s.Statements);
                 break;
+        }
+    }
+
+    // Execute a numeric FOR loop in its own scope.
+    private void ExecuteFor(Statement.For s) {
+        // Evaluate the range and step once before entering the loop.
+        object? startValue = Evaluate(s.Start);
+        object? endValue = Evaluate(s.End);
+        object? stepValue = s.Step is null ? 1.0 : Evaluate(s.Step);
+
+        if (startValue is not double start ||
+            endValue is not double end ||
+            stepValue is not double step)
+            throw Error("FOR range and STEP must be numbers.", s.Variable);
+
+        // Reject non-finite values that could prevent normal termination.
+        if (!double.IsFinite(start) ||
+            !double.IsFinite(end) ||
+            !double.IsFinite(step))
+            throw Error("FOR range and STEP must be finite.", s.Variable);
+
+        // A zero step cannot advance the loop counter.
+        if (step == 0)
+            throw Error("FOR STEP cannot be zero.", s.Variable);
+
+        SudoEnvironment previous = _environment;
+
+        try {
+            _environment = new SudoEnvironment(previous);
+            // Keep the loop variable local to the FOR scope.
+            _environment.TryDefine(s.Variable.Lexeme, start);
+
+            // Use an inclusive range in either direction.
+            for (double i = start; step > 0 ? i <= end : i >= end;) {
+                // Reuse the same loop binding across iterations.
+                _environment.TryAssign(s.Variable.Lexeme, i);
+                // The block creates a fresh child scope for its body.
+                Execute(s.Body);
+
+                if (i == end)
+                    break;
+
+                // Detect floating-point steps that cannot advance the counter.
+                double next = i + step;
+
+                if (next == i)
+                    throw Error("FOR STEP does not advance the loop.", s.Variable);
+
+                i = next;
+            }
+        }
+        finally {
+            // Restore the enclosing environment even if execution fails.
+            _environment = previous;
         }
     }
 
@@ -176,6 +255,21 @@ class Evaluator {
                 }
             }
 
+
+            case Expr.Logical l:
+            {
+                var left = Evaluate(l.Left);
+
+                // AND skips the right operand when the left is false.
+                // OR skips it when the left is true.
+                if (l.Operator.Type == TokenType.AND)
+                    return IsTruthy(left) && IsTruthy(Evaluate(l.Right));
+
+                if (l.Operator.Type == TokenType.OR)
+                    return IsTruthy(left) || IsTruthy(Evaluate(l.Right));
+
+                throw Error($"Logical operator not implemented: {l.Operator.Lexeme}", l.Operator);
+            }
 
             case Expr.Binary b:
             {

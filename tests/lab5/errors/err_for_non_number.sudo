@@ -1,0 +1,4 @@
+FOR i IN "one" TO 5 DO
+    PRINT i
+END FOR
+>> expect runtime error: FOR range and STEP must be numbers.
