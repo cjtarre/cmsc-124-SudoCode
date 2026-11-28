@@ -99,6 +99,9 @@ class Parser {
 
     // Identify the statement from its opening keyword.
     private Statement ParseStatement(bool allowExpressions = false) {
+        if (Match(TokenType.IF))
+            return ParseIf();
+
         if (Match(TokenType.INITIALIZE))
             return ParseInitialize();
 
@@ -161,6 +164,24 @@ class Parser {
     }
 
     // Parse statements inside BEGIN ... END.
+    private Statement ParseIf() {
+        Expr condition = Expression();
+        Consume(TokenType.THEN, "Expected THEN after condition.");
+
+        Statement thenBranch =
+            new Statement.Block(ParseBody(TokenType.ELSE, TokenType.END));
+
+        Statement? elseBranch = null;
+
+        if (Match(TokenType.ELSE))
+            elseBranch = new Statement.Block(ParseBody(TokenType.END));
+
+        Consume(TokenType.END, "Expected END IF.");
+        Consume(TokenType.IF, "Expected IF after END.");
+
+        return new Statement.If(condition, thenBranch, elseBranch);
+    }
+
     private Statement ParseBlock() {
         List<Statement> statements = ParseBody(TokenType.END);
 
@@ -202,6 +223,7 @@ class Parser {
 
     // Identify valid starting tokens for Lab 4 statements.
     private bool IsStatementStart() =>
+        Check(TokenType.IF) ||
         Check(TokenType.INITIALIZE) ||
         Check(TokenType.SET) ||
         Check(TokenType.PRINT) ||
@@ -212,7 +234,7 @@ class Parser {
     private void SynchronizeStatements() {
         // Skip invalid tokens until a valid boundary is found.
         while (!IsAtEnd()) {
-            if (IsStatementStart() || Check(TokenType.END))
+            if (IsStatementStart() || Check(TokenType.END) || Check(TokenType.ELSE))
                 return;
 
             Advance();

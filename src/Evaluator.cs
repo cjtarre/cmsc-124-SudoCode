@@ -113,6 +113,13 @@ class Evaluator {
                 Evaluate(s.Value);
                 break;
 
+            case Statement.If s:
+                if (IsTruthy(Evaluate(s.Condition)))
+                    Execute(s.ThenBranch);
+                else if (s.ElseBranch is not null)
+                    Execute(s.ElseBranch);
+                break;
+
             case Statement.Block s:
                 ExecuteBlock(s.Statements);
                 break;
