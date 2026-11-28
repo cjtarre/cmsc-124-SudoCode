@@ -8,12 +8,12 @@ public abstract record Expr {
     public record Variable(Token Name) : Expr;
     public record Unary(Token Operator, Expr Right) : Expr;
     public record Binary(Expr Left, Token Operator, Expr Right) : Expr;
-    // Explicit logical expression for short-circuit evaluation.
+    // Logical expressions allow AND and OR to skip the right operand.
     public record Logical(Expr Left, Token Operator, Expr Right) : Expr;
     public record Grouping(Expr Expression) : Expr;
     public record Assignment(Token Name, Expr Value) : Expr;
 
-    // Subroutine call: NAME(args...)
+    // Store the callee, arguments, and closing token for a call expression.
     public record Call(Expr Callee, Token Paren, IReadOnlyList<Expr> Arguments) : Expr;
     public static string Print(Expr expr) => expr switch
     {

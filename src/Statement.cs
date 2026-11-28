@@ -29,6 +29,7 @@ public abstract record Statement
     public record Repeat(Statement Body, Expr Condition) : Statement;
 
     // FUNCTION/PROCEDURE name(params) ... END ...
+    // Store the declaration separately from its runtime callable object.
     public record Subroutine(
         SubroutineType Type,
         Token Name,
@@ -36,8 +37,10 @@ public abstract record Statement
         IReadOnlyList<Statement> Body
     ) : Statement;
 
+    // Distinguish function and procedure declarations.
     public enum SubroutineType { Function, Procedure }
 
     // RETURN [expression]
+    // A null expression represents a bare RETURN statement.
     public record Return(Token Keyword, Expr? Value) : Statement;
 }

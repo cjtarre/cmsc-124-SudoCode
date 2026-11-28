@@ -186,9 +186,11 @@ class Parser {
         Expr condition = Expression();
         Consume(TokenType.THEN, "Expected THEN after condition.");
 
+        // The THEN body ends at ELSE or END.
         Statement thenBranch =
             new Statement.Block(ParseBody(TokenType.ELSE, TokenType.END));
 
+        // ELSE is optional.
         Statement? elseBranch = null;
 
         if (Match(TokenType.ELSE))
@@ -223,6 +225,7 @@ class Parser {
         Consume(TokenType.TO, "Expected TO after starting value.");
 
         Expr end = Expression();
+        // Leave STEP unspecified so the evaluator can use its default.
         Expr? step = null;
 
         if (Match(TokenType.STEP))
@@ -241,6 +244,7 @@ class Parser {
 
     // Parse REPEAT ... UNTIL condition END REPEAT.
     private Statement ParseRepeat() {
+        // Unlike WHILE, REPEAT places its condition after the body.
         Statement body =
             new Statement.Block(ParseBody(TokenType.UNTIL, TokenType.END));
 
@@ -259,6 +263,7 @@ class Parser {
         Token name = Consume(TokenType.IDENTIFIER, "Expected subroutine name.");
         Consume(TokenType.LEFT_PAREN, "Expected '(' after subroutine name.");
 
+        // Collect zero or more comma-separated parameter names.
         List<Token> parameters = [];
 
         if (!Check(TokenType.RIGHT_PAREN)) {
@@ -273,6 +278,7 @@ class Parser {
 
         List<Statement> body = ParseBody(TokenType.END);
 
+        // Require the closing keyword to match the declaration type.
         TokenType closingType = type == Statement.SubroutineType.Function
             ? TokenType.FUNCTION
             : TokenType.PROCEDURE;
@@ -287,6 +293,9 @@ class Parser {
     private Statement ParseReturn() {
         Token keyword = Previous();
         Expr? value = null;
+
+        // A return value must begin on the same line as RETURN.
+        // Do not consume the next statement or block terminator.
 
         if (!IsAtEnd() &&
             Peek().Line == keyword.Line &&
@@ -314,6 +323,7 @@ class Parser {
     private List<Statement> ParseBody(params TokenType[] terminators) {
         List<Statement> statements = [];
 
+        // Leave the terminator for the enclosing parser to consume.
         while (!IsAtEnd() && !terminators.Any(Check)) {
             int start = _current;
 
@@ -386,6 +396,7 @@ class Parser {
         while (Match(TokenType.OR, TokenType.XOR)) {    // left associative
             Token op = Previous();
             Expr right = LogicalAnd();                  // drop down to the next precedence level to parse the right-hand side of the logical operation
+            // OR short-circuits, while XOR requires both operands.
             expr = op.Type == TokenType.OR
                 ? new Expr.Logical(expr, op, right)
                 : new Expr.Binary(expr, op, right);
@@ -445,6 +456,7 @@ class Parser {
         return Power();
     }
     private Expr Power() {
+        // Calls bind more tightly than exponentiation.
         Expr expr = Call();
         if (Match(TokenType.EXP)) {
             Token op = Previous();
@@ -458,6 +470,7 @@ class Parser {
     private Expr Call() {
         Expr expr = Primary();
 
+        // Repeated parentheses allow chained call expressions.
         while (Match(TokenType.LEFT_PAREN))
             expr = FinishCall(expr);
 
@@ -466,6 +479,7 @@ class Parser {
 
     // Parse the argument list and closing parenthesis.
     private Expr FinishCall(Expr callee) {
+        // Arguments are expressions, not just literal values.
         List<Expr> args = [];
 
         if (!Check(TokenType.RIGHT_PAREN)) {
