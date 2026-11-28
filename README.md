@@ -216,11 +216,12 @@ NOT 3 → (NOT 3.0)
 ## Semantics
 
 ### Values and types
-`SudoCode` supports four core runtime data primitive types managed dynamically in the host architecture:
+`SudoCode` supports four primitive runtime types and callable values, all managed dynamically in the host architecture:
 - **Numbers**: Represented inside the host engine environment as native C# `double` precision variables for dynamic typing compatibility.
 - **Strings**: Stored and tracked as native .NET `string` objects.
 - **Booleans**: Represented via native C# `bool` flags (`true` and `false`).
 - **Nil**: Represents the explicit absence of a value, mapped straight to a native C# `null` reference value.
+- **Callable values**: User-defined functions and procedures are represented by `UserCallable` objects that implement the `ICallable` interface.
 
 ### Value printing
 - Numbers: Prints without trailing decimals if it is an integer representation (e.g., `5`), or with explicit fractional scales if a true floating-point value is maintained (e.g., `5.25`).
@@ -229,6 +230,7 @@ NOT 3 → (NOT 3.0)
 - Nil: Prints explicitly as the lowercase textual literal `nil`.
 - Output: `PRINT` and `OUTPUT` evaluate an expression and print its value on a separate line to stdout.
 - Standalone initialization and assignment produce no output in program mode.
+- Standalone subroutine calls discard their return values in program mode. Explicit output inside the subroutine is still displayed.
 - The REPL prints the results of bare expressions and preserves global bindings between inputs.
 
 ### Truthiness
@@ -243,6 +245,7 @@ NOT 3 → (NOT 3.0)
 - Comparison: Allowed exclusively between numerical items.
 - Equality across types: Comparing different types (e.g., matching a string to a number) resolves directly as `false` safely without triggering a system crash.
 - Logical operators: `NOT`, `AND`, `OR`, and `XOR` evaluate operands according to SudoCode truthiness and produce Boolean results.
+- Short-circuit evaluation: `AND` skips its right operand when the left operand is falsy. `OR` skips its right operand when the left operand is truthy. `XOR` evaluates both operands.
 - Division or modulo by zero: Causes a runtime evaluation error with exit code `70`.
 
 ### Scope and bindings
@@ -250,20 +253,32 @@ NOT 3 → (NOT 3.0)
 - Redeclaration in the same scope: Attempting to `INITIALIZE` a variable that already exists in the current scope causes a runtime error exiting under code `70`.
 - Uninitialized variables: Not supported. Every `INITIALIZE` declaration requires an initializer.
 - Mutability: Variable bindings are mutable. Their values and runtime types may change through assignment.
-- Scope: Lexical scope. Each `BEGIN ... END` block creates a local environment enclosed by its parent environment.
+- Scope: Lexical scope. Each `BEGIN ... END` block creates a local environment enclosed by its parent environment. Subroutine calls create fresh local environments enclosed by their defining environments rather than the caller's environment.
 - Binding time: Bindings are created at runtime when `INITIALIZE` executes, after its initializer is evaluated.
-- Storage lifetime: Global bindings persist throughout program execution or the REPL session. Local bindings have a stack-dynamic lifetime tied to their enclosing block.
+- Storage lifetime: Global bindings persist throughout program execution or the REPL session. Local environments normally last for the duration of their block or subroutine call, but captured environments may remain accessible through callable objects.
 - Shadowing: An inner declaration may shadow an enclosing binding with the same name. Lookup and assignment select the nearest existing binding.
 - Undefined name: Referencing or assigning an undefined variable produces a line-numbered runtime error on stderr. Program execution stops with exit code `70`, while the REPL returns to its prompt.
 
-### Control flow and functions
+### Control flow
 
-Control flow and function execution are planned for Lab 5. The following describes their intended behavior, except for logical operators, which are already implemented.
-- Logical operators return: The specific logical evaluated `bool` answer (`TRUE` or `FALSE`).
-- Dangling else binds to: The nearest nested, unresolved, open `IF` statement block.
-- Closure capture of a loop variable: Shared reference capture behavior across execution paths.
-- Function with no return statement produces: A standard default state tracking value of `NIL`.
-- Arity mismatch: Passing the wrong number of arguments to a function throws a static signature mismatch error exiting under code `65`. 
+- `IF ... THEN ... ELSE ... END IF`: Executes the selected branch according to the condition's truthiness. The `ELSE` branch is optional.
+- `WHILE ... DO ... END WHILE`: Checks its condition before each iteration.
+- `FOR ... IN ... TO ... STEP ... DO ... END FOR`: Iterates over an inclusive numeric range. The default step is `1`; negative steps are supported, while a zero step produces a runtime error.
+- `REPEAT ... UNTIL ... END REPEAT`: Executes its body at least once and stops when the condition becomes truthy.
+- Control flow bodies execute in local block environments.
+
+### Functions and procedures
+
+- Declaration: `FUNCTION` and `PROCEDURE` register named callable values in the current environment when their declarations execute.
+- Arguments: Arguments are evaluated from left to right in the caller's environment and bound to local parameters.
+- Execution: Each call creates a fresh local environment, allowing repeated calls to maintain separate local bindings.
+- Lexical capture: A user-defined callable retains a reference to its defining environment.
+- Return behavior: `RETURN` exits the current subroutine, including from nested control flow statements. A function without a return value produces `NIL`.
+- Procedures: A procedure produces `NIL`, even when its return statement contains an expression.
+- Context restoration: The caller's environment is restored after normal completion, an explicit return, or a runtime error.
+- Arity mismatch: Passing the wrong number of arguments produces a runtime error with exit code `70`.
+- Invalid calls: Attempting to call a non-callable value produces a runtime error with exit code `70`.
+- Illegal return: Executing `RETURN` outside a subroutine produces a runtime error with exit code `70`.
 
 ## Native functions
 *To be defined in a later lab activity.*
