@@ -111,6 +111,12 @@ class Parser {
         if (Match(TokenType.REPEAT))
             return ParseRepeat();
 
+        if (Match(TokenType.FUNCTION))
+            return ParseSubroutine(Statement.SubroutineType.Function);
+
+        if (Match(TokenType.PROCEDURE))
+            return ParseSubroutine(Statement.SubroutineType.Procedure);
+
         if (Match(TokenType.INITIALIZE))
             return ParseInitialize();
 
@@ -245,6 +251,35 @@ class Parser {
         return new Statement.Repeat(body, condition);
     }
 
+    // Parse a function or procedure declaration.
+    private Statement ParseSubroutine(Statement.SubroutineType type) {
+        Token name = Consume(TokenType.IDENTIFIER, "Expected subroutine name.");
+        Consume(TokenType.LEFT_PAREN, "Expected '(' after subroutine name.");
+
+        List<Token> parameters = [];
+
+        if (!Check(TokenType.RIGHT_PAREN)) {
+            do {
+                parameters.Add(
+                    Consume(TokenType.IDENTIFIER, "Expected parameter name.")
+                );
+            } while (Match(TokenType.COMMA));
+        }
+
+        Consume(TokenType.RIGHT_PAREN, "Expected ')' after parameters.");
+
+        List<Statement> body = ParseBody(TokenType.END);
+
+        TokenType closingType = type == Statement.SubroutineType.Function
+            ? TokenType.FUNCTION
+            : TokenType.PROCEDURE;
+
+        Consume(TokenType.END, "Expected END after subroutine body.");
+        Consume(closingType, $"Expected {closingType} after END.");
+
+        return new Statement.Subroutine(type, name, parameters, body);
+    }
+
     // Parse statements inside BEGIN ... END.
     private Statement ParseBlock() {
         List<Statement> statements = ParseBody(TokenType.END);
@@ -291,6 +326,8 @@ class Parser {
         Check(TokenType.WHILE) ||
         Check(TokenType.FOR) ||
         Check(TokenType.REPEAT) ||
+        Check(TokenType.FUNCTION) ||
+        Check(TokenType.PROCEDURE) ||
         Check(TokenType.INITIALIZE) ||
         Check(TokenType.SET) ||
         Check(TokenType.PRINT) ||
