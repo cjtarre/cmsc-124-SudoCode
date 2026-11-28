@@ -15,4 +15,16 @@ public abstract record Statement
 
     // Group statements within a nested scope.
     public record Block(IReadOnlyList<Statement> Statements) : Statement;
+
+    // IF condition THEN ... [ELSE ...] END IF
+    public record If(Expr Condition, Statement ThenBranch, Statement? ElseBranch) : Statement;
+
+    // WHILE condition DO ... END WHILE
+    public record While(Expr Condition, Statement Body) : Statement;
+
+    // FOR variable IN start TO end [STEP step] DO ... END FOR
+    public record For(Token Variable, Expr Start, Expr End, Expr? Step, Statement Body) : Statement;
+
+    // REPEAT ... UNTIL condition END REPEAT
+    public record Repeat(Statement Body, Expr Condition) : Statement;
 }
