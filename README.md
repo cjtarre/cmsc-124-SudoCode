@@ -426,11 +426,14 @@ For a working example of variable initialization, assignment, and local scope, s
 
 Run with: `./run examples/budget.sudo`
 
-### Even numbers (planned)
+### Even numbers
 
-The following example demonstrates the intended control flow syntax and is not yet executable.
+The following example demonstrates range-based repetition and conditional execution.
 
 Source: [`examples/even_numbers.sudo`](examples/even_numbers.sudo)
+
+Run with: `./run examples/even_numbers.sudo`
+
 ```text
 INITIALIZE counter <- 1
 FOR i IN 1 TO 5 DO
@@ -447,6 +450,29 @@ Expected output:
 4
 ```
 
+### Functions and procedures
+
+Functions return values that can be used within expressions, while procedures
+can be invoked as standalone statements.
+
+```text
+FUNCTION add(a, b)
+    RETURN a + b
+END FUNCTION
+
+PROCEDURE display(value)
+    PRINT "Result: " + value
+END PROCEDURE
+
+display(add(3, 5))
+```
+
+Expected output:
+
+```text
+Result: 8
+```
+
 ## Design rationale
 `SudoCode` was intentionally designed to capture the structural clarity of classic academic pseudocode while eliminating C-style syntax clutter. We explicitly decoupled our keywords to follow simple, clean, individual token blocks (such as processing `END` and `IF` as separate tokens rather than a single compound lexeme), allowing our parser rules to safely establish scope logic. We distinguish declaration (`INITIALIZE`), which creates a binding in the current scope, from mutation (`SET`), which updates the nearest existing binding. In Lab 4, `x <- value` is a shorthand for `SET x <- value` and follows the same update rules.
 
@@ -457,6 +483,10 @@ Our most significant mid-design pivot was removing the dual assignment meaning o
 - Compact mutating expressions such as `++`, `--`, or `+=` do not exist, requiring explicit manual assignments (`SET x <- x + 1` or its shorthand `x <- x + 1`).
 - Escape code literals (such as `\n` or `\t`) inside text strings are currently treated as uninterpreted character sets rather than active formatting commands.
 
+- Multiline REPL input currently supports `BEGIN ... END` blocks but does not yet fully support compound control flow and subroutine declarations.
+- Deep recursive calls are limited by the host runtime's call stack.
+- Native functions are not yet implemented.
+
 ## Changelog
 | Activity | What changed in the language |
 |---|---|
@@ -464,3 +494,4 @@ Our most significant mid-design pivot was removing the dual assignment meaning o
 | Lab 2 | Expression grammar defined; parser, AST representation and printer, operator precedence and associativity, assignment and logical expressions, and syntax error handling established. |
 | Lab 3 | Expression evaluation implemented; runtime values, truthiness, arithmetic, string concatenation, comparisons, equality, logical operations, variable assignment, and runtime error handling established. |
 | Lab 4 | Statement execution and nested scopes established; `INITIALIZE` rejects same-scope redeclarations while allowing shadowing, and `SET` plus `<-` update the nearest existing binding. |
+| Lab 5 | Short-circuit evaluation, conditional statements, loops, subroutine declarations, callable execution, parameter binding, lexical environment capture, return handling, and standalone calls implemented. |
