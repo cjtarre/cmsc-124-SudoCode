@@ -1,0 +1,3 @@
+RETURN 42
+
+>> expect runtime error: RETURN outside a subroutine.
