@@ -137,7 +137,8 @@ class Parser {
             return new Statement.Expression(Expression());
 
         // Allow standalone subroutine calls in statement programs.
-        if (Check(TokenType.IDENTIFIER) &&
+        if (!allowExpressions &&
+            Check(TokenType.IDENTIFIER) &&
             Peek(1).Type == TokenType.LEFT_PAREN) {
             Token start = Peek();
             Expr expression = Expression();
