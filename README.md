@@ -32,7 +32,7 @@ Exit codes:
 
 ## Lexical structure
 ### Keywords
-All keywords in this language are defined and written in uppercase. Keywords for input, control flow, and functions are reserved for future implementation.
+All keywords in this language are defined and written in uppercase. Control flow and subroutine keywords are supported. Keywords for input, collection iteration, and CASE statements remain reserved for future implementation.
 | Keyword | Purpose |
 |---|---|
 | `INITIALIZE` | Creates a variable in the current scope; it cannot redeclare a name in that scope, but can shadow an enclosing name. |
@@ -46,7 +46,7 @@ All keywords in this language are defined and written in uppercase. Keywords for
 | `CASE` / `OF` / `DEFAULT` | Manages structural multi-option expression selections. |
 | `FUNCTION` / `PROCEDURE` / `RETURN` | Formulates explicit modular routine structures and scope executions; invoke a routine with `identifier(arguments)`. |
 | `BEGIN` | Opens a new local block scope. |
-| `END` | Closes a block opened by `BEGIN`. |
+| `END` | Closes a block, control flow statement, or subroutine. |
 
 ### Master Token Registry
 ```
@@ -66,7 +66,7 @@ EOF
 ### Operators
 | Operator | Category | Operands | Associativity | Precedence |
 |---|---|---|---|---|
-| `(`, `)` | grouping | binary | right | 9 (*tightest*) |
+| `(`, `)` | grouping / call | varies | — | 9 (*tightest*) |
 | `^`, `**` | arithmetic | binary | right | 8 |
 | `-` (unary) | arithmetic | unary | right | 7 |
 | `*`, `/`, `%`, `MOD` | arithmetic | binary | left | 6 |
@@ -105,10 +105,10 @@ EOF
 ## Whitespace and termination
 - Whitespace significant: **No**. Whitespace acts as a delimiter to distinguish individual words and symbols but does not dictate program structural grouping or indent validation.
 - Statement terminator: **None**. During tokenization, newlines are treated as whitespace and are tracked through token line numbers. In `--parse` and `--eval` modes, each physical line may contain at most one top-level expression. In program mode, statements follow the statement grammar rather than newline boundaries.
-- Block delimiters: **Marked explicitly** by `BEGIN` and `END`. Blocks may be nested.
+- Block delimiters: **Marked explicitly** by `BEGIN` and `END`, or by matching control flow and subroutine keywords such as `IF ... END IF` and `FUNCTION ... END FUNCTION`. Blocks may be nested.
 - Grouping delimiters: Standard parentheses `(` and `)` are used to force expression precedence and enclose function/procedure parameters.
 - Token separators: 
-  - Commas `,` are used to separate parameters in function definitions.
+  - Commas `,` are used to separate parameters in subroutine declarations and arguments in calls.
   - Colons `:` mark branch blocks inside conditional `CASE` statements
   - Dots `.` are used as an explicit member access operator for dot notation structures.
 
@@ -134,12 +134,37 @@ statement       → initializeStmt
                 | printStmt
                 | block
                 | assignmentStmt
+                | ifStmt
+                | whileStmt
+                | forStmt
+                | repeatStmt
+                | functionDecl
+                | procedureDecl
+                | returnStmt
+                | callStmt
 
 initializeStmt  → "INITIALIZE" IDENTIFIER "<-" expression
 setStmt         → "SET" IDENTIFIER "<-" expression
 printStmt       → ( "PRINT" | "OUTPUT" ) expression
 block           → "BEGIN" statement* "END"
 assignmentStmt  → IDENTIFIER "<-" assignment
+ifStmt          → "IF" expression "THEN" statement*
+                  ( "ELSE" statement* )? "END" "IF"
+whileStmt       → "WHILE" expression "DO" statement*
+                  "END" "WHILE"
+forStmt         → "FOR" IDENTIFIER "IN" expression "TO" expression
+                  ( "STEP" expression )? "DO" statement* "END" "FOR"
+repeatStmt      → "REPEAT" statement* "UNTIL" expression
+                  "END" "REPEAT"
+functionDecl    → "FUNCTION" IDENTIFIER "(" parameters? ")"
+                  statement* "END" "FUNCTION"
+procedureDecl   → "PROCEDURE" IDENTIFIER "(" parameters? ")"
+                  statement* "END" "PROCEDURE"
+parameters      → IDENTIFIER ( "," IDENTIFIER )*
+returnStmt      → "RETURN" expression?
+callStmt        → IDENTIFIER "(" arguments? ")"
+                  ( "(" arguments? ")" )*
+arguments       → expression ( "," expression )*
 expression      → assignment
 assignment      → logicalOr ( "<-" assignment )?
 logicalOr       → logicalAnd ( ( "OR" | "||" | "XOR" ) logicalAnd )*
@@ -149,7 +174,8 @@ comparison      → term ( ( ">" | ">=" | "<" | "<=" | "=" | "!=" ) term )*
 term            → factor ( ( "-" | "+" ) factor )*
 factor          → unary ( ( "*" | "/" | "%" | "MOD" ) unary )*
 unary           → "-" unary | power
-power           → primary ( ( "^" | "**" ) power )?
+power           → call ( ( "^" | "**" ) power )?
+call            → primary ( "(" arguments? ")" )*
 primary         → NUMBER | STRING | "TRUE" | "FALSE" | "NIL" | 
                   IDENTIFIER | "(" expression ")"
 ```
@@ -158,7 +184,10 @@ Notes on deviations from the textbook grammar:
 - `^` and `**` (exponentiation) are right-associative, matching mathematical convention (`2^3^2` parses as `2^(3^2)`, not `(2^3)^2`).
 - Unary `-` sits between `factor` and `power`, binding tighter than `*`/`/` but looser than `^`. This means `-2^2` parses as `-(2^2) = -4`, matching the reading Python and standard mathematical notation use, rather than `(-2)^2 = 4`.
 - `NOT` sits above `comparison` (looser), not down near `factor`/`term`, so that `NOT a = b` parses as `NOT (a = b)` rather than `(NOT a) = b`.
-- The grammar covers both expressions and statements, including variable initialization, assignment, output, and nested `BEGIN ... END` blocks. The `--parse` and `--eval` modes retain the earlier expression grammar, while the REPL accepts both statements and bare expressions. Control flow and function execution are reserved for Lab 5.
+- The grammar covers both expressions and statements, including variable initialization, assignment, output, and nested `BEGIN ... END` blocks. The `--parse` and `--eval` modes retain the earlier expression grammar, while the REPL accepts both statements and bare expressions. Program mode also supports conditional statements, loops, subroutine declarations, calls, and return statements.
+- Call expressions bind more tightly than exponentiation and may be chained.
+- Standalone calls must begin with an identifier. Other bare expressions are accepted only in REPL mode.
+- An optional return expression must begin on the same physical line as its `RETURN` keyword.
 
 ## Parse output format
 `--parse` prints one line per top-level expression parsed from the file, in prefix parenthesized form: the operator (or a fixed keyword) comes first, followed by its operands, all wrapped in parentheses.
@@ -187,11 +216,12 @@ NOT 3 → (NOT 3.0)
 ## Semantics
 
 ### Values and types
-`SudoCode` supports four core runtime data primitive types managed dynamically in the host architecture:
+`SudoCode` supports four primitive runtime types and callable values, all managed dynamically in the host architecture:
 - **Numbers**: Represented inside the host engine environment as native C# `double` precision variables for dynamic typing compatibility.
 - **Strings**: Stored and tracked as native .NET `string` objects.
 - **Booleans**: Represented via native C# `bool` flags (`true` and `false`).
 - **Nil**: Represents the explicit absence of a value, mapped straight to a native C# `null` reference value.
+- **Callable values**: User-defined functions and procedures are represented by `UserCallable` objects that implement the `ICallable` interface.
 
 ### Value printing
 - Numbers: Prints without trailing decimals if it is an integer representation (e.g., `5`), or with explicit fractional scales if a true floating-point value is maintained (e.g., `5.25`).
@@ -200,6 +230,7 @@ NOT 3 → (NOT 3.0)
 - Nil: Prints explicitly as the lowercase textual literal `nil`.
 - Output: `PRINT` and `OUTPUT` evaluate an expression and print its value on a separate line to stdout.
 - Standalone initialization and assignment produce no output in program mode.
+- Standalone subroutine calls discard their return values in program mode. Explicit output inside the subroutine is still displayed.
 - The REPL prints the results of bare expressions and preserves global bindings between inputs.
 
 ### Truthiness
@@ -214,6 +245,7 @@ NOT 3 → (NOT 3.0)
 - Comparison: Allowed exclusively between numerical items.
 - Equality across types: Comparing different types (e.g., matching a string to a number) resolves directly as `false` safely without triggering a system crash.
 - Logical operators: `NOT`, `AND`, `OR`, and `XOR` evaluate operands according to SudoCode truthiness and produce Boolean results.
+- Short-circuit evaluation: `AND` skips its right operand when the left operand is falsy. `OR` skips its right operand when the left operand is truthy. `XOR` evaluates both operands.
 - Division or modulo by zero: Causes a runtime evaluation error with exit code `70`.
 
 ### Scope and bindings
@@ -221,20 +253,32 @@ NOT 3 → (NOT 3.0)
 - Redeclaration in the same scope: Attempting to `INITIALIZE` a variable that already exists in the current scope causes a runtime error exiting under code `70`.
 - Uninitialized variables: Not supported. Every `INITIALIZE` declaration requires an initializer.
 - Mutability: Variable bindings are mutable. Their values and runtime types may change through assignment.
-- Scope: Lexical scope. Each `BEGIN ... END` block creates a local environment enclosed by its parent environment.
+- Scope: Lexical scope. Each `BEGIN ... END` block creates a local environment enclosed by its parent environment. Subroutine calls create fresh local environments enclosed by their defining environments rather than the caller's environment.
 - Binding time: Bindings are created at runtime when `INITIALIZE` executes, after its initializer is evaluated.
-- Storage lifetime: Global bindings persist throughout program execution or the REPL session. Local bindings have a stack-dynamic lifetime tied to their enclosing block.
+- Storage lifetime: Global bindings persist throughout program execution or the REPL session. Local environments normally last for the duration of their block or subroutine call, but captured environments may remain accessible through callable objects.
 - Shadowing: An inner declaration may shadow an enclosing binding with the same name. Lookup and assignment select the nearest existing binding.
 - Undefined name: Referencing or assigning an undefined variable produces a line-numbered runtime error on stderr. Program execution stops with exit code `70`, while the REPL returns to its prompt.
 
-### Control flow and functions
+### Control flow
 
-Control flow and function execution are planned for Lab 5. The following describes their intended behavior, except for logical operators, which are already implemented.
-- Logical operators return: The specific logical evaluated `bool` answer (`TRUE` or `FALSE`).
-- Dangling else binds to: The nearest nested, unresolved, open `IF` statement block.
-- Closure capture of a loop variable: Shared reference capture behavior across execution paths.
-- Function with no return statement produces: A standard default state tracking value of `NIL`.
-- Arity mismatch: Passing the wrong number of arguments to a function throws a static signature mismatch error exiting under code `65`. 
+- `IF ... THEN ... ELSE ... END IF`: Executes the selected branch according to the condition's truthiness. The `ELSE` branch is optional.
+- `WHILE ... DO ... END WHILE`: Checks its condition before each iteration.
+- `FOR ... IN ... TO ... STEP ... DO ... END FOR`: Iterates over an inclusive numeric range. The default step is `1`; negative steps are supported, while a zero step produces a runtime error.
+- `REPEAT ... UNTIL ... END REPEAT`: Executes its body at least once and stops when the condition becomes truthy.
+- Control flow bodies execute in local block environments.
+
+### Functions and procedures
+
+- Declaration: `FUNCTION` and `PROCEDURE` register named callable values in the current environment when their declarations execute.
+- Arguments: Arguments are evaluated from left to right in the caller's environment and bound to local parameters.
+- Execution: Each call creates a fresh local environment, allowing repeated calls to maintain separate local bindings.
+- Lexical capture: A user-defined callable retains a reference to its defining environment.
+- Return behavior: `RETURN` exits the current subroutine, including from nested control flow statements. A function without a return value produces `NIL`.
+- Procedures: A procedure produces `NIL`, even when its return statement contains an expression.
+- Context restoration: The caller's environment is restored after normal completion, an explicit return, or a runtime error.
+- Arity mismatch: Passing the wrong number of arguments produces a runtime error with exit code `70`.
+- Invalid calls: Attempting to call a non-callable value produces a runtime error with exit code `70`.
+- Illegal return: Executing `RETURN` outside a subroutine produces a runtime error with exit code `70`.
 
 ## Native functions
 *To be defined in a later lab activity.*
@@ -342,6 +386,28 @@ Message format:
 | `err_set_keyword_target` | Rejects a reserved keyword as a `SET` target. |
 | `err_unclosed_block` | Rejects a `BEGIN` block missing its closing `END`. |
 
+### Lab 5 Tests
+| Test | Coverage |
+|---|---|
+| `00_short_circuit` | Verifies short-circuit evaluation of `AND` and `OR`, Boolean results, and `XOR` behavior. |
+| `01_conditionals` | Covers conditional branches, optional `ELSE`, and nested conditional statements. |
+| `02_while` | Verifies condition-controlled repetition, zero iterations, and nested control flow. |
+| `03_for` | Covers inclusive ranges, default and explicit steps, negative steps, zero iterations, and loop scope. |
+| `04_repeat` | Verifies post-condition repetition, execution at least once, and nested control flow. |
+| `05_functions` | Covers function calls, parameter binding, zero-argument functions, and fresh local environments. |
+| `06_returns` | Verifies explicit returns, early returns from nested statements, and implicit `NIL` results. |
+| `07_procedures` | Verifies standalone procedure calls, parameter binding, and repetition within procedures. |
+| `08_standalone_calls` | Confirms that standalone function calls discard their return values in program mode. |
+| `err_call_non_callable` | Reports a runtime error when a non-callable value is invoked. |
+| `err_call_too_few` | Reports a runtime error when a call receives too few arguments. |
+| `err_call_too_many` | Reports a runtime error when a call receives too many arguments. |
+| `err_for_non_number` | Reports a runtime error for non-numeric loop operands. |
+| `err_for_scope_leak` | Reports a runtime error when a loop-local variable is referenced outside its scope. |
+| `err_for_zero_step` | Reports a runtime error when a loop uses a zero step. |
+| `err_return_outside` | Reports a runtime error when `RETURN` executes outside a subroutine. |
+| `err_standalone_call_expression` | Rejects a standalone call combined with an arithmetic expression in program mode. |
+| `placeholder` | Temporary smoke test for the Lab 5 test suite. |
+
 Run locally with:
 ```bash
 curl -sSL https://raw.githubusercontent.com/WhiteLicorice/cmsc-124-harness/v1.1/run_tests.py -o run_tests.py
@@ -351,6 +417,7 @@ python3 run_tests.py tests/lab1
 python3 run_tests.py tests/lab2
 python3 run_tests.py tests/lab3
 python3 run_tests.py tests/lab4
+python3 run_tests.py tests/lab5
 ```
 
 ## Sample code
@@ -359,11 +426,14 @@ For a working example of variable initialization, assignment, and local scope, s
 
 Run with: `./run examples/budget.sudo`
 
-### Even numbers (planned)
+### Even numbers
 
-The following example demonstrates the intended control flow syntax and is not yet executable.
+The following example demonstrates range-based repetition and conditional execution.
 
 Source: [`examples/even_numbers.sudo`](examples/even_numbers.sudo)
+
+Run with: `./run examples/even_numbers.sudo`
+
 ```text
 INITIALIZE counter <- 1
 FOR i IN 1 TO 5 DO
@@ -380,6 +450,29 @@ Expected output:
 4
 ```
 
+### Functions and procedures
+
+Functions return values that can be used within expressions, while procedures
+can be invoked as standalone statements.
+
+```text
+FUNCTION add(a, b)
+    RETURN a + b
+END FUNCTION
+
+PROCEDURE display(value)
+    PRINT "Result: " + value
+END PROCEDURE
+
+display(add(3, 5))
+```
+
+Expected output:
+
+```text
+Result: 8
+```
+
 ## Design rationale
 `SudoCode` was intentionally designed to capture the structural clarity of classic academic pseudocode while eliminating C-style syntax clutter. We explicitly decoupled our keywords to follow simple, clean, individual token blocks (such as processing `END` and `IF` as separate tokens rather than a single compound lexeme), allowing our parser rules to safely establish scope logic. We distinguish declaration (`INITIALIZE`), which creates a binding in the current scope, from mutation (`SET`), which updates the nearest existing binding. In Lab 4, `x <- value` is a shorthand for `SET x <- value` and follows the same update rules.
 
@@ -390,6 +483,10 @@ Our most significant mid-design pivot was removing the dual assignment meaning o
 - Compact mutating expressions such as `++`, `--`, or `+=` do not exist, requiring explicit manual assignments (`SET x <- x + 1` or its shorthand `x <- x + 1`).
 - Escape code literals (such as `\n` or `\t`) inside text strings are currently treated as uninterpreted character sets rather than active formatting commands.
 
+- Multiline REPL input currently supports `BEGIN ... END` blocks but does not yet fully support compound control flow and subroutine declarations.
+- Deep recursive calls are limited by the host runtime's call stack.
+- Native functions are not yet implemented.
+
 ## Changelog
 | Activity | What changed in the language |
 |---|---|
@@ -397,3 +494,4 @@ Our most significant mid-design pivot was removing the dual assignment meaning o
 | Lab 2 | Expression grammar defined; parser, AST representation and printer, operator precedence and associativity, assignment and logical expressions, and syntax error handling established. |
 | Lab 3 | Expression evaluation implemented; runtime values, truthiness, arithmetic, string concatenation, comparisons, equality, logical operations, variable assignment, and runtime error handling established. |
 | Lab 4 | Statement execution and nested scopes established; `INITIALIZE` rejects same-scope redeclarations while allowing shadowing, and `SET` plus `<-` update the nearest existing binding. |
+| Lab 5 | Short-circuit evaluation, conditional statements, loops, subroutine declarations, callable execution, parameter binding, lexical environment capture, return handling, and standalone calls implemented. |
