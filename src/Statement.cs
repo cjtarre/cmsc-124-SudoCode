@@ -37,4 +37,7 @@ public abstract record Statement
     ) : Statement;
 
     public enum SubroutineType { Function, Procedure }
+
+    // RETURN [expression]
+    public record Return(Token Keyword, Expr? Value) : Statement;
 }
