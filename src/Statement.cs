@@ -27,4 +27,14 @@ public abstract record Statement
 
     // REPEAT ... UNTIL condition END REPEAT
     public record Repeat(Statement Body, Expr Condition) : Statement;
+
+    // FUNCTION/PROCEDURE name(params) ... END ...
+    public record Subroutine(
+        SubroutineType Type,
+        Token Name,
+        IReadOnlyList<Token> Parameters,
+        IReadOnlyList<Statement> Body
+    ) : Statement;
+
+    public enum SubroutineType { Function, Procedure }
 }
