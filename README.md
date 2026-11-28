@@ -32,7 +32,7 @@ Exit codes:
 
 ## Lexical structure
 ### Keywords
-All keywords in this language are defined and written in uppercase. Keywords for input, control flow, and functions are reserved for future implementation.
+All keywords in this language are defined and written in uppercase. Control flow and subroutine keywords are supported. Keywords for input, collection iteration, and CASE statements remain reserved for future implementation.
 | Keyword | Purpose |
 |---|---|
 | `INITIALIZE` | Creates a variable in the current scope; it cannot redeclare a name in that scope, but can shadow an enclosing name. |
@@ -46,7 +46,7 @@ All keywords in this language are defined and written in uppercase. Keywords for
 | `CASE` / `OF` / `DEFAULT` | Manages structural multi-option expression selections. |
 | `FUNCTION` / `PROCEDURE` / `RETURN` | Formulates explicit modular routine structures and scope executions; invoke a routine with `identifier(arguments)`. |
 | `BEGIN` | Opens a new local block scope. |
-| `END` | Closes a block opened by `BEGIN`. |
+| `END` | Closes a block, control flow statement, or subroutine. |
 
 ### Master Token Registry
 ```
@@ -66,7 +66,7 @@ EOF
 ### Operators
 | Operator | Category | Operands | Associativity | Precedence |
 |---|---|---|---|---|
-| `(`, `)` | grouping | binary | right | 9 (*tightest*) |
+| `(`, `)` | grouping / call | varies | — | 9 (*tightest*) |
 | `^`, `**` | arithmetic | binary | right | 8 |
 | `-` (unary) | arithmetic | unary | right | 7 |
 | `*`, `/`, `%`, `MOD` | arithmetic | binary | left | 6 |
@@ -105,10 +105,10 @@ EOF
 ## Whitespace and termination
 - Whitespace significant: **No**. Whitespace acts as a delimiter to distinguish individual words and symbols but does not dictate program structural grouping or indent validation.
 - Statement terminator: **None**. During tokenization, newlines are treated as whitespace and are tracked through token line numbers. In `--parse` and `--eval` modes, each physical line may contain at most one top-level expression. In program mode, statements follow the statement grammar rather than newline boundaries.
-- Block delimiters: **Marked explicitly** by `BEGIN` and `END`. Blocks may be nested.
+- Block delimiters: **Marked explicitly** by `BEGIN` and `END`, or by matching control flow and subroutine keywords such as `IF ... END IF` and `FUNCTION ... END FUNCTION`. Blocks may be nested.
 - Grouping delimiters: Standard parentheses `(` and `)` are used to force expression precedence and enclose function/procedure parameters.
 - Token separators: 
-  - Commas `,` are used to separate parameters in function definitions.
+  - Commas `,` are used to separate parameters in subroutine declarations and arguments in calls.
   - Colons `:` mark branch blocks inside conditional `CASE` statements
   - Dots `.` are used as an explicit member access operator for dot notation structures.
 
@@ -134,12 +134,37 @@ statement       → initializeStmt
                 | printStmt
                 | block
                 | assignmentStmt
+                | ifStmt
+                | whileStmt
+                | forStmt
+                | repeatStmt
+                | functionDecl
+                | procedureDecl
+                | returnStmt
+                | callStmt
 
 initializeStmt  → "INITIALIZE" IDENTIFIER "<-" expression
 setStmt         → "SET" IDENTIFIER "<-" expression
 printStmt       → ( "PRINT" | "OUTPUT" ) expression
 block           → "BEGIN" statement* "END"
 assignmentStmt  → IDENTIFIER "<-" assignment
+ifStmt          → "IF" expression "THEN" statement*
+                  ( "ELSE" statement* )? "END" "IF"
+whileStmt       → "WHILE" expression "DO" statement*
+                  "END" "WHILE"
+forStmt         → "FOR" IDENTIFIER "IN" expression "TO" expression
+                  ( "STEP" expression )? "DO" statement* "END" "FOR"
+repeatStmt      → "REPEAT" statement* "UNTIL" expression
+                  "END" "REPEAT"
+functionDecl    → "FUNCTION" IDENTIFIER "(" parameters? ")"
+                  statement* "END" "FUNCTION"
+procedureDecl   → "PROCEDURE" IDENTIFIER "(" parameters? ")"
+                  statement* "END" "PROCEDURE"
+parameters      → IDENTIFIER ( "," IDENTIFIER )*
+returnStmt      → "RETURN" expression?
+callStmt        → IDENTIFIER "(" arguments? ")"
+                  ( "(" arguments? ")" )*
+arguments       → expression ( "," expression )*
 expression      → assignment
 assignment      → logicalOr ( "<-" assignment )?
 logicalOr       → logicalAnd ( ( "OR" | "||" | "XOR" ) logicalAnd )*
@@ -149,7 +174,8 @@ comparison      → term ( ( ">" | ">=" | "<" | "<=" | "=" | "!=" ) term )*
 term            → factor ( ( "-" | "+" ) factor )*
 factor          → unary ( ( "*" | "/" | "%" | "MOD" ) unary )*
 unary           → "-" unary | power
-power           → primary ( ( "^" | "**" ) power )?
+power           → call ( ( "^" | "**" ) power )?
+call            → primary ( "(" arguments? ")" )*
 primary         → NUMBER | STRING | "TRUE" | "FALSE" | "NIL" | 
                   IDENTIFIER | "(" expression ")"
 ```
@@ -158,7 +184,10 @@ Notes on deviations from the textbook grammar:
 - `^` and `**` (exponentiation) are right-associative, matching mathematical convention (`2^3^2` parses as `2^(3^2)`, not `(2^3)^2`).
 - Unary `-` sits between `factor` and `power`, binding tighter than `*`/`/` but looser than `^`. This means `-2^2` parses as `-(2^2) = -4`, matching the reading Python and standard mathematical notation use, rather than `(-2)^2 = 4`.
 - `NOT` sits above `comparison` (looser), not down near `factor`/`term`, so that `NOT a = b` parses as `NOT (a = b)` rather than `(NOT a) = b`.
-- The grammar covers both expressions and statements, including variable initialization, assignment, output, and nested `BEGIN ... END` blocks. The `--parse` and `--eval` modes retain the earlier expression grammar, while the REPL accepts both statements and bare expressions. Control flow and function execution are reserved for Lab 5.
+- The grammar covers both expressions and statements, including variable initialization, assignment, output, and nested `BEGIN ... END` blocks. The `--parse` and `--eval` modes retain the earlier expression grammar, while the REPL accepts both statements and bare expressions. Program mode also supports conditional statements, loops, subroutine declarations, calls, and return statements.
+- Call expressions bind more tightly than exponentiation and may be chained.
+- Standalone calls must begin with an identifier. Other bare expressions are accepted only in REPL mode.
+- An optional return expression must begin on the same physical line as its `RETURN` keyword.
 
 ## Parse output format
 `--parse` prints one line per top-level expression parsed from the file, in prefix parenthesized form: the operator (or a fixed keyword) comes first, followed by its operands, all wrapped in parentheses.
