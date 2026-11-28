@@ -136,6 +136,19 @@ class Parser {
         if (Check(TokenType.IDENTIFIER) && Peek(1).Type == TokenType.ASSIGN)
             return new Statement.Expression(Expression());
 
+        // Allow standalone subroutine calls in statement programs.
+        if (!allowExpressions &&
+            Check(TokenType.IDENTIFIER) &&
+            Peek(1).Type == TokenType.LEFT_PAREN) {
+            Token start = Peek();
+            Expr expression = Expression();
+
+            if (expression is not Expr.Call)
+                throw Error("Expected a standalone subroutine call.", start);
+
+            return new Statement.Expression(expression);
+        }
+
         // Treat bare expressions as statements only in REPL mode.
         if (allowExpressions)
             return new Statement.Expression(Expression());

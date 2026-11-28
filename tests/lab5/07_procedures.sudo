@@ -1,0 +1,21 @@
+>> Test standalone procedure calls.
+
+PROCEDURE greet(name)
+    PRINT "Hello, " + name
+END PROCEDURE
+
+greet("World")
+
+PROCEDURE countdown(n)
+    WHILE n > 0 DO
+        PRINT n
+        SET n <- n - 1
+    END WHILE
+END PROCEDURE
+
+countdown(3)
+
+>> expect: Hello, World
+>> expect: 3
+>> expect: 2
+>> expect: 1

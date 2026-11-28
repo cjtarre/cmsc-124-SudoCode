@@ -1,0 +1,7 @@
+FUNCTION identity(n)
+    RETURN n
+END FUNCTION
+
+PRINT identity(1, 2)
+
+>> expect runtime error: Expected 1 arguments but got 2.

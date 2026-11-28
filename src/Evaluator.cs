@@ -9,6 +9,7 @@ class Evaluator {
 
     // Track the current scope during execution.
     private SudoEnvironment _environment;
+    private int _callDepth = 0;
 
     // Store results for the existing expression evaluator.
     private readonly List<object?> _results = new();
@@ -33,6 +34,15 @@ class Evaluator {
         _environment = environment ?? new SudoEnvironment();
     }
 
+
+    // Carry a return value out of nested statements.
+    private class ReturnSignal : Exception {
+        public object? Value { get; }
+
+        public ReturnSignal(object? value) {
+            Value = value;
+        }
+    }
 
     // error handling
     private class RuntimeError : Exception { public RuntimeError(string message) : base(message) {} }
@@ -138,6 +148,22 @@ class Evaluator {
                 } while (!IsTruthy(Evaluate(s.Condition)));
                 break;
 
+            case Statement.Subroutine s:
+                var callable = new UserCallable(s, _environment);
+
+                if (!_environment.TryDefine(s.Name.Lexeme, callable))
+                    throw Error($"Subroutine '{s.Name.Lexeme}' is already defined in this scope.", s.Name);
+
+                break;
+
+            case Statement.Return s:
+                if (_callDepth == 0)
+                    throw Error("RETURN outside a subroutine.", s.Keyword);
+
+                throw new ReturnSignal(
+                    s.Value is null ? null : Evaluate(s.Value)
+                );
+
             case Statement.Block s:
                 ExecuteBlock(s.Statements);
                 break;
@@ -198,6 +224,45 @@ class Evaluator {
         }
     }
 
+    // Execute a subroutine using its defining environment.
+    public object? ExecuteSubroutine(
+        UserCallable callable,
+        IReadOnlyList<object?> arguments
+    ) {
+        var declaration = callable.Declaration;
+        SudoEnvironment previous = _environment;
+
+        try {
+            // Each call receives a fresh local environment.
+            _environment = new SudoEnvironment(callable.Closure);
+            _callDepth++;
+
+            // Bind evaluated arguments to local parameters.
+            for (int i = 0; i < declaration.Parameters.Count; i++) {
+                Token parameter = declaration.Parameters[i];
+
+                if (!_environment.TryDefine(parameter.Lexeme, arguments[i]))
+                    throw Error($"Duplicate parameter '{parameter.Lexeme}'.", parameter);
+            }
+
+            foreach (Statement statement in declaration.Body)
+                Execute(statement);
+
+            // A subroutine without an explicit return produces nil.
+            return null;
+        }
+        catch (ReturnSignal signal) {
+            return declaration.Type == Statement.SubroutineType.Procedure
+                ? null
+                : signal.Value;
+        }
+        finally {
+            // Restore the caller even after a return or runtime error.
+            _callDepth--;
+            _environment = previous;
+        }
+    }
+
     // Execute a block in a temporary child scope.
     private void ExecuteBlock(IReadOnlyList<Statement> statements) {
         SudoEnvironment previous = _environment;
@@ -226,6 +291,28 @@ class Evaluator {
 
                 throw Error($"Undefined variable '{v.Name.Lexeme}'", v.Name);
 
+
+            case Expr.Call c:
+            {
+                object? callee = Evaluate(c.Callee);
+
+                if (callee is not ICallable callable)
+                    throw Error("Can only call functions and procedures.", c.Paren);
+
+                if (c.Arguments.Count != callable.Arity)
+                    throw Error(
+                        $"Expected {callable.Arity} arguments but got {c.Arguments.Count}.",
+                        c.Paren
+                    );
+
+                // Evaluate arguments in the caller's environment.
+                List<object?> arguments = [];
+
+                foreach (Expr argument in c.Arguments)
+                    arguments.Add(Evaluate(argument));
+
+                return callable.Call(this, arguments);
+            }
 
             case Expr.Assignment a:
             {

@@ -1,0 +1,7 @@
+FUNCTION identity(n)
+    RETURN n
+END FUNCTION
+
+identity(5) + 2
+
+>> expect error: Expected a standalone subroutine call.
