@@ -108,6 +108,9 @@ class Parser {
         if (Match(TokenType.FOR))
             return ParseFor();
 
+        if (Match(TokenType.REPEAT))
+            return ParseRepeat();
+
         if (Match(TokenType.INITIALIZE))
             return ParseInitialize();
 
@@ -227,6 +230,21 @@ class Parser {
         return new Statement.For(variable, start, end, step, body);
     }
 
+    // Parse REPEAT ... UNTIL condition END REPEAT.
+    private Statement ParseRepeat() {
+        Statement body =
+            new Statement.Block(ParseBody(TokenType.UNTIL, TokenType.END));
+
+        Consume(TokenType.UNTIL, "Expected UNTIL after repeat body.");
+
+        Expr condition = Expression();
+
+        Consume(TokenType.END, "Expected END REPEAT.");
+        Consume(TokenType.REPEAT, "Expected REPEAT after END.");
+
+        return new Statement.Repeat(body, condition);
+    }
+
     // Parse statements inside BEGIN ... END.
     private Statement ParseBlock() {
         List<Statement> statements = ParseBody(TokenType.END);
@@ -272,6 +290,7 @@ class Parser {
         Check(TokenType.IF) ||
         Check(TokenType.WHILE) ||
         Check(TokenType.FOR) ||
+        Check(TokenType.REPEAT) ||
         Check(TokenType.INITIALIZE) ||
         Check(TokenType.SET) ||
         Check(TokenType.PRINT) ||
@@ -282,7 +301,8 @@ class Parser {
     private void SynchronizeStatements() {
         // Skip invalid tokens until a valid boundary is found.
         while (!IsAtEnd()) {
-            if (IsStatementStart() || Check(TokenType.END) || Check(TokenType.ELSE))
+            if (IsStatementStart() || Check(TokenType.END) ||
+                Check(TokenType.ELSE) || Check(TokenType.UNTIL))
                 return;
 
             Advance();

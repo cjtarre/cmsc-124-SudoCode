@@ -129,6 +129,12 @@ class Evaluator {
                 ExecuteFor(s);
                 break;
 
+            case Statement.Repeat s:
+                do {
+                    Execute(s.Body);
+                } while (!IsTruthy(Evaluate(s.Condition)));
+                break;
+
             case Statement.Block s:
                 ExecuteBlock(s.Statements);
                 break;
