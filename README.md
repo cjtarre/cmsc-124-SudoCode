@@ -386,6 +386,28 @@ Message format:
 | `err_set_keyword_target` | Rejects a reserved keyword as a `SET` target. |
 | `err_unclosed_block` | Rejects a `BEGIN` block missing its closing `END`. |
 
+### Lab 5 Tests
+| Test | Coverage |
+|---|---|
+| `00_short_circuit` | Verifies short-circuit evaluation of `AND` and `OR`, Boolean results, and `XOR` behavior. |
+| `01_conditionals` | Covers conditional branches, optional `ELSE`, and nested conditional statements. |
+| `02_while` | Verifies condition-controlled repetition, zero iterations, and nested control flow. |
+| `03_for` | Covers inclusive ranges, default and explicit steps, negative steps, zero iterations, and loop scope. |
+| `04_repeat` | Verifies post-condition repetition, execution at least once, and nested control flow. |
+| `05_functions` | Covers function calls, parameter binding, zero-argument functions, and fresh local environments. |
+| `06_returns` | Verifies explicit returns, early returns from nested statements, and implicit `NIL` results. |
+| `07_procedures` | Verifies standalone procedure calls, parameter binding, and repetition within procedures. |
+| `08_standalone_calls` | Confirms that standalone function calls discard their return values in program mode. |
+| `err_call_non_callable` | Reports a runtime error when a non-callable value is invoked. |
+| `err_call_too_few` | Reports a runtime error when a call receives too few arguments. |
+| `err_call_too_many` | Reports a runtime error when a call receives too many arguments. |
+| `err_for_non_number` | Reports a runtime error for non-numeric loop operands. |
+| `err_for_scope_leak` | Reports a runtime error when a loop-local variable is referenced outside its scope. |
+| `err_for_zero_step` | Reports a runtime error when a loop uses a zero step. |
+| `err_return_outside` | Reports a runtime error when `RETURN` executes outside a subroutine. |
+| `err_standalone_call_expression` | Rejects a standalone call combined with an arithmetic expression in program mode. |
+| `placeholder` | Temporary smoke test for the Lab 5 test suite. |
+
 Run locally with:
 ```bash
 curl -sSL https://raw.githubusercontent.com/WhiteLicorice/cmsc-124-harness/v1.1/run_tests.py -o run_tests.py
@@ -395,6 +417,7 @@ python3 run_tests.py tests/lab1
 python3 run_tests.py tests/lab2
 python3 run_tests.py tests/lab3
 python3 run_tests.py tests/lab4
+python3 run_tests.py tests/lab5
 ```
 
 ## Sample code
