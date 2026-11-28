@@ -161,11 +161,20 @@ class Parser {
     }
 
     // Parse statements inside BEGIN ... END.
-    // Each nested block handles its own syntax errors.
     private Statement ParseBlock() {
+        List<Statement> statements = ParseBody(TokenType.END);
+
+        // Every BEGIN must have a matching END.
+        Consume(TokenType.END, "Expected END after block.");
+
+        return new Statement.Block(statements);
+    }
+
+    // Parse a statement body until a specified terminator.
+    private List<Statement> ParseBody(params TokenType[] terminators) {
         List<Statement> statements = [];
 
-        while (!Check(TokenType.END) && !IsAtEnd()) {
+        while (!IsAtEnd() && !terminators.Any(Check)) {
             int start = _current;
 
             try {
@@ -180,10 +189,7 @@ class Parser {
             }
         }
 
-        // Every BEGIN must have a matching END.
-        Consume(TokenType.END, "Expected END after block.");
-
-        return new Statement.Block(statements);
+        return statements;
     }
 
     private void Synchronize() {
