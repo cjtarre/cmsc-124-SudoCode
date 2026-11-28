@@ -102,6 +102,9 @@ class Parser {
         if (Match(TokenType.IF))
             return ParseIf();
 
+        if (Match(TokenType.WHILE))
+            return ParseWhile();
+
         if (Match(TokenType.INITIALIZE))
             return ParseInitialize();
 
@@ -163,7 +166,7 @@ class Parser {
         return new Statement.Set(name, Expression());
     }
 
-    // Parse statements inside BEGIN ... END.
+    // Parse IF condition THEN ... [ELSE ...] END IF.
     private Statement ParseIf() {
         Expr condition = Expression();
         Consume(TokenType.THEN, "Expected THEN after condition.");
@@ -182,6 +185,21 @@ class Parser {
         return new Statement.If(condition, thenBranch, elseBranch);
     }
 
+    // Parse WHILE condition DO ... END WHILE.
+    private Statement ParseWhile() {
+        Expr condition = Expression();
+        Consume(TokenType.DO, "Expected DO after condition.");
+
+        Statement body =
+            new Statement.Block(ParseBody(TokenType.END));
+
+        Consume(TokenType.END, "Expected END WHILE.");
+        Consume(TokenType.WHILE, "Expected WHILE after END.");
+
+        return new Statement.While(condition, body);
+    }
+
+    // Parse statements inside BEGIN ... END.
     private Statement ParseBlock() {
         List<Statement> statements = ParseBody(TokenType.END);
 
@@ -221,9 +239,10 @@ class Parser {
         }
     }
 
-    // Identify valid starting tokens for Lab 4 statements.
+    // Identify valid statement starting tokens.
     private bool IsStatementStart() =>
         Check(TokenType.IF) ||
+        Check(TokenType.WHILE) ||
         Check(TokenType.INITIALIZE) ||
         Check(TokenType.SET) ||
         Check(TokenType.PRINT) ||

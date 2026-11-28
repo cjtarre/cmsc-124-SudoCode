@@ -120,6 +120,11 @@ class Evaluator {
                     Execute(s.ElseBranch);
                 break;
 
+            case Statement.While s:
+                while (IsTruthy(Evaluate(s.Condition)))
+                    Execute(s.Body);
+                break;
+
             case Statement.Block s:
                 ExecuteBlock(s.Statements);
                 break;
