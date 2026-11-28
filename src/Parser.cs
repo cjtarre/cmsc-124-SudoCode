@@ -117,6 +117,9 @@ class Parser {
         if (Match(TokenType.PROCEDURE))
             return ParseSubroutine(Statement.SubroutineType.Procedure);
 
+        if (Match(TokenType.RETURN))
+            return ParseReturn();
+
         if (Match(TokenType.INITIALIZE))
             return ParseInitialize();
 
@@ -280,6 +283,23 @@ class Parser {
         return new Statement.Subroutine(type, name, parameters, body);
     }
 
+    // Parse RETURN with an optional expression.
+    private Statement ParseReturn() {
+        Token keyword = Previous();
+        Expr? value = null;
+
+        if (!IsAtEnd() &&
+            Peek().Line == keyword.Line &&
+            !IsStatementStart() &&
+            !Check(TokenType.END) &&
+            !Check(TokenType.ELSE) &&
+            !Check(TokenType.UNTIL)) {
+            value = Expression();
+        }
+
+        return new Statement.Return(keyword, value);
+    }
+
     // Parse statements inside BEGIN ... END.
     private Statement ParseBlock() {
         List<Statement> statements = ParseBody(TokenType.END);
@@ -328,6 +348,7 @@ class Parser {
         Check(TokenType.REPEAT) ||
         Check(TokenType.FUNCTION) ||
         Check(TokenType.PROCEDURE) ||
+        Check(TokenType.RETURN) ||
         Check(TokenType.INITIALIZE) ||
         Check(TokenType.SET) ||
         Check(TokenType.PRINT) ||
