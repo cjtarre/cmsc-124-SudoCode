@@ -105,6 +105,9 @@ class Parser {
         if (Match(TokenType.WHILE))
             return ParseWhile();
 
+        if (Match(TokenType.FOR))
+            return ParseFor();
+
         if (Match(TokenType.INITIALIZE))
             return ParseInitialize();
 
@@ -199,6 +202,31 @@ class Parser {
         return new Statement.While(condition, body);
     }
 
+    // Parse FOR variable IN start TO end [STEP step] DO ... END FOR.
+    private Statement ParseFor() {
+        Token variable = Consume(TokenType.IDENTIFIER, "Expected loop variable.");
+        Consume(TokenType.IN, "Expected IN after loop variable.");
+
+        Expr start = Expression();
+        Consume(TokenType.TO, "Expected TO after starting value.");
+
+        Expr end = Expression();
+        Expr? step = null;
+
+        if (Match(TokenType.STEP))
+            step = Expression();
+
+        Consume(TokenType.DO, "Expected DO after loop range.");
+
+        Statement body =
+            new Statement.Block(ParseBody(TokenType.END));
+
+        Consume(TokenType.END, "Expected END FOR.");
+        Consume(TokenType.FOR, "Expected FOR after END.");
+
+        return new Statement.For(variable, start, end, step, body);
+    }
+
     // Parse statements inside BEGIN ... END.
     private Statement ParseBlock() {
         List<Statement> statements = ParseBody(TokenType.END);
@@ -243,6 +271,7 @@ class Parser {
     private bool IsStatementStart() =>
         Check(TokenType.IF) ||
         Check(TokenType.WHILE) ||
+        Check(TokenType.FOR) ||
         Check(TokenType.INITIALIZE) ||
         Check(TokenType.SET) ||
         Check(TokenType.PRINT) ||

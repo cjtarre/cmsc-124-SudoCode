@@ -125,9 +125,58 @@ class Evaluator {
                     Execute(s.Body);
                 break;
 
+            case Statement.For s:
+                ExecuteFor(s);
+                break;
+
             case Statement.Block s:
                 ExecuteBlock(s.Statements);
                 break;
+        }
+    }
+
+    // Execute a numeric FOR loop in its own scope.
+    private void ExecuteFor(Statement.For s) {
+        object? startValue = Evaluate(s.Start);
+        object? endValue = Evaluate(s.End);
+        object? stepValue = s.Step is null ? 1.0 : Evaluate(s.Step);
+
+        if (startValue is not double start ||
+            endValue is not double end ||
+            stepValue is not double step)
+            throw Error("FOR range and STEP must be numbers.", s.Variable);
+
+        if (!double.IsFinite(start) ||
+            !double.IsFinite(end) ||
+            !double.IsFinite(step))
+            throw Error("FOR range and STEP must be finite.", s.Variable);
+
+        if (step == 0)
+            throw Error("FOR STEP cannot be zero.", s.Variable);
+
+        SudoEnvironment previous = _environment;
+
+        try {
+            _environment = new SudoEnvironment(previous);
+            _environment.TryDefine(s.Variable.Lexeme, start);
+
+            for (double i = start; step > 0 ? i <= end : i >= end;) {
+                _environment.TryAssign(s.Variable.Lexeme, i);
+                Execute(s.Body);
+
+                if (i == end)
+                    break;
+
+                double next = i + step;
+
+                if (next == i)
+                    throw Error("FOR STEP does not advance the loop.", s.Variable);
+
+                i = next;
+            }
+        }
+        finally {
+            _environment = previous;
         }
     }
 
