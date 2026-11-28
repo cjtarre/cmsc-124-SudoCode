@@ -5,11 +5,11 @@
 - Ma. Christie Jude Tarre ([`cjtarre`](https://github.com/cjtarre))
 
 ## Overview
-`SudoCode` is a simplified dynamically-typed language that helps programmers visualize algorithm behavior without being constrained by rigid syntactic overhead. It features a natural-language layout and a loosely structured design that mirrors classic academic pseudocode conventions. Writing in `SudoCode` should feel like drafting a flowchart or a textbook algorithm directly into an executable text file, allowing developers to focus entirely on core computational logic and sequence design rather than bracket tracking and type safety. 
+`SudoCode` is a simplified dynamically-typed imperative language that helps programmers visualize algorithm behavior without being constrained by rigid syntactic overhead. It features a natural-language layout and a loosely structured design that mirrors classic academic pseudocode conventions. Writing in `SudoCode` should feel like drafting a flowchart or a textbook algorithm directly into an executable text file, allowing developers to focus entirely on core computational logic and sequence design rather than bracket tracking and type safety.
 
 ## Host language and build
 - Host language: C# (.NET 10.0)
-- Version metadata: `/SudoCode.csproj` (Target Framework: `net10.0`)
+- Version metadata: `src/SudoCode.csproj` (Target Framework: `net10.0`)
 - Build: `./build.sh`
 - A fresh clone requires the host machine to have the .NET 10.0 SDK (or later) installed. Running `./build.sh` triggers `dotnet build --configuration Release`.
 
@@ -32,11 +32,11 @@ Exit codes:
 
 ## Lexical structure
 ### Keywords
-All keywords in this language are defined and written in uppercase.
+All keywords in this language are defined and written in uppercase. Keywords for input, control flow, and functions are reserved for future implementation.
 | Keyword | Purpose |
 |---|---|
-| `INITIALIZE` | Sets up a variable or data structure with an initial value using `<-`. |
-| `SET` | Modifies the value of an existing variable using `<-`. |
+| `INITIALIZE` | Creates a variable in the current scope; it cannot redeclare a name in that scope, but can shadow an enclosing name. |
+| `SET` | Modifies the nearest existing variable using `<-`; a bare `name <- value` is shorthand for `SET name <- value`. |
 | `INPUT` | Receives raw input streams from the tracking host environment context. |
 | `OUTPUT` / `PRINT` | Displays stringified evaluation representations to the standard stdout terminal stream. |
 | `IF` / `THEN` / `ELSE` | Controls conditional multi-branch logical flow paths. |
@@ -44,8 +44,9 @@ All keywords in this language are defined and written in uppercase.
 | `WHILE` / `DO` | Spawns traditional conditional execution iteration tracks. |
 | `REPEAT` / `UNTIL` | Spawns standard bottom-driven boundary loop structures. |
 | `CASE` / `OF` / `DEFAULT` | Manages structural multi-option expression selections. |
-| `FUNCTION` / `PROCEDURE` / `CALL` / `RETURN` | Formulates explicit modular routine structures and scope executions. |
-| `END` | Explicitly seals structural layout blocks (e.g., `END IF`, `END WHILE`). |
+| `FUNCTION` / `PROCEDURE` / `RETURN` | Formulates explicit modular routine structures and scope executions; invoke a routine with `identifier(arguments)`. |
+| `BEGIN` | Opens a new local block scope. |
+| `END` | Closes a block opened by `BEGIN`. |
 
 ### Master Token Registry
 ```
@@ -56,7 +57,7 @@ ASSIGN  EQUAL  NOT_EQUAL  LESSER  LESSER_EQUAL  GREATER  GREATER_EQUAL
 IDENTIFIER  STRING  NUMBER
 INITIALIZE  SET  INPUT  OUTPUT  PRINT
 IF  THEN  ELSE  WHILE  DO  FOR  EACH  IN  TO  STEP  REPEAT  UNTIL
-CASE  OF  DEFAULT  FUNCTION  PROCEDURE  CALL  RETURN  END
+CASE  OF  DEFAULT  FUNCTION  PROCEDURE  RETURN  BEGIN  END
 AND  OR  NOT  XOR  TRUE  FALSE  NIL
 DOT  COLON  COMMA
 EOF
@@ -103,8 +104,8 @@ EOF
 
 ## Whitespace and termination
 - Whitespace significant: **No**. Whitespace acts as a delimiter to distinguish individual words and symbols but does not dictate program structural grouping or indent validation.
-- Statement terminator: **None**. During tokenization, newlines are treated as whitespace and are tracked through token line numbers. During expression parsing, each physical line may contain at most one top-level expression, so a newline acts as the boundary between top-level expressions.
-- Block delimiters: **Marked explicitly** by corresponding keyword bounds <br>(e.g., `IF` ... `THEN` ... `END IF` or `WHILE` ... `DO` ... `END WHILE`).
+- Statement terminator: **None**. During tokenization, newlines are treated as whitespace and are tracked through token line numbers. In `--parse` and `--eval` modes, each physical line may contain at most one top-level expression. In program mode, statements follow the statement grammar rather than newline boundaries.
+- Block delimiters: **Marked explicitly** by `BEGIN` and `END`. Blocks may be nested.
 - Grouping delimiters: Standard parentheses `(` and `)` are used to force expression precedence and enclose function/procedure parameters.
 - Token separators: 
   - Commas `,` are used to separate parameters in function definitions.
@@ -126,6 +127,19 @@ Token(type=EOF, lexeme=, literal=null, line=1)
 
 ## Grammar
 ```
+program         → statement* EOF
+
+statement       → initializeStmt
+                | setStmt
+                | printStmt
+                | block
+                | assignmentStmt
+
+initializeStmt  → "INITIALIZE" IDENTIFIER "<-" expression
+setStmt         → "SET" IDENTIFIER "<-" expression
+printStmt       → ( "PRINT" | "OUTPUT" ) expression
+block           → "BEGIN" statement* "END"
+assignmentStmt  → IDENTIFIER "<-" assignment
 expression      → assignment
 assignment      → logicalOr ( "<-" assignment )?
 logicalOr       → logicalAnd ( ( "OR" | "||" | "XOR" ) logicalAnd )*
@@ -140,11 +154,11 @@ primary         → NUMBER | STRING | "TRUE" | "FALSE" | "NIL" |
                   IDENTIFIER | "(" expression ")"
 ```
 Notes on deviations from the textbook grammar:
-- `assignment` is right-associative and checked structurally rather than by looking ahead for `IDENTIFIER "<-"`: the parser parses the left side as a full `logicalOr` expression first, then verifies at parse time that the result is a valid assignment target (an `Expr.Variable`). An invalid target (e.g. `1 + 1 <- 5`) is a parse error, not a scan error.
+- Expression-level `assignment` is right-associative and checked structurally rather than by looking ahead for `IDENTIFIER "<-"`: the parser parses the left side as a full `logicalOr` expression first, then verifies at parse time that the result is a valid assignment target (an `Expr.Variable`). An invalid target (e.g. `1 + 1 <- 5`) is a parse error, not a scan error.
 - `^` and `**` (exponentiation) are right-associative, matching mathematical convention (`2^3^2` parses as `2^(3^2)`, not `(2^3)^2`).
 - Unary `-` sits between `factor` and `power`, binding tighter than `*`/`/` but looser than `^`. This means `-2^2` parses as `-(2^2) = -4`, matching the reading Python and standard mathematical notation use, rather than `(-2)^2 = 4`.
 - `NOT` sits above `comparison` (looser), not down near `factor`/`term`, so that `NOT a = b` parses as `NOT (a = b)` rather than `(NOT a) = b`.
-- This grammar covers expressions only. Keywords governing control flow, declarations, and I/O (`IF`, `FOR`, `WHILE`, `INITIALIZE`, `SET`, `PRINT`, etc.) are not part of any expression production and are reserved for a later statement grammar; a bare keyword like `IF` cannot begin an `expression` and is rejected as a syntax error under this lab's scope.
+- The grammar covers both expressions and statements, including variable initialization, assignment, output, and nested `BEGIN ... END` blocks. The `--parse` and `--eval` modes retain the earlier expression grammar, while the REPL accepts both statements and bare expressions. Control flow and function execution are reserved for Lab 5.
 
 ## Parse output format
 `--parse` prints one line per top-level expression parsed from the file, in prefix parenthesized form: the operator (or a fixed keyword) comes first, followed by its operands, all wrapped in parentheses.
@@ -177,13 +191,16 @@ NOT 3 → (NOT 3.0)
 - **Numbers**: Represented inside the host engine environment as native C# `double` precision variables for dynamic typing compatibility.
 - **Strings**: Stored and tracked as native .NET `string` objects.
 - **Booleans**: Represented via native C# `bool` flags (`true` and `false`).
-- **Nil**: Represents an empty or uninitialized state, mapped straight to a native C# `null` reference value.
+- **Nil**: Represents the explicit absence of a value, mapped straight to a native C# `null` reference value.
 
 ### Value printing
 - Numbers: Prints without trailing decimals if it is an integer representation (e.g., `5`), or with explicit fractional scales if a true floating-point value is maintained (e.g., `5.25`).
 - Strings: Extracted and printed directly to standard output without surrounding quotation marks.
 - Booleans: Prints explicitly as the lowercase textual literals `true` and `false`.
 - Nil: Prints explicitly as the lowercase textual literal `nil`.
+- Output: `PRINT` and `OUTPUT` evaluate an expression and print its value on a separate line to stdout.
+- Standalone initialization and assignment produce no output in program mode.
+- The REPL prints the results of bare expressions and preserves global bindings between inputs.
 
 ### Truthiness
 `SudoCode` follows a strict truthiness evaluation rule:
@@ -200,13 +217,19 @@ NOT 3 → (NOT 3.0)
 - Division or modulo by zero: Causes a runtime evaluation error with exit code `70`.
 
 ### Scope and bindings
-- Lab 3 evaluator behavior: The `<-` operator creates or updates a variable binding in the current evaluation environment. Referencing an undefined variable during evaluation causes a runtime error with exit code `70`.
-- Redeclaration in the same scope: Attempting to `INITIALIZE` a variable that already exists in the same scope causes a static analysis error exiting under code `65`.
-- Uninitialized variable holds: Cannot occur. Variables must explicitly pass through an `INITIALIZE` binding sequence, unless it is a counter variable such as in `FOR`.
-- Shadowing: Inner local block levels fully shadow broader identifier declarations safely.
-- Undefined name: Referencing unmapped variable names causes a static validation crash exiting with code `65`.
+- Lab 3 expression-evaluator behavior: The `<-` operator can create or update a variable binding. In Lab 4 programs and the REPL, `<-` is shorthand for `SET` and requires an existing variable.
+- Redeclaration in the same scope: Attempting to `INITIALIZE` a variable that already exists in the current scope causes a runtime error exiting under code `70`.
+- Uninitialized variables: Not supported. Every `INITIALIZE` declaration requires an initializer.
+- Mutability: Variable bindings are mutable. Their values and runtime types may change through assignment.
+- Scope: Lexical scope. Each `BEGIN ... END` block creates a local environment enclosed by its parent environment.
+- Binding time: Bindings are created at runtime when `INITIALIZE` executes, after its initializer is evaluated.
+- Storage lifetime: Global bindings persist throughout program execution or the REPL session. Local bindings have a stack-dynamic lifetime tied to their enclosing block.
+- Shadowing: An inner declaration may shadow an enclosing binding with the same name. Lookup and assignment select the nearest existing binding.
+- Undefined name: Referencing or assigning an undefined variable produces a line-numbered runtime error on stderr. Program execution stops with exit code `70`, while the REPL returns to its prompt.
 
 ### Control flow and functions
+
+Control flow and function execution are planned for Lab 5. The following describes their intended behavior, except for logical operators, which are already implemented.
 - Logical operators return: The specific logical evaluated `bool` answer (`TRUE` or `FALSE`).
 - Dangling else binds to: The nearest nested, unresolved, open `IF` statement block.
 - Closure capture of a loop variable: Shared reference capture behavior across execution paths.
@@ -298,6 +321,27 @@ Message format:
 | `err_static` | Reports a syntax error before evaluation for malformed input. |
 | `err_undefined_variable` | Reports a runtime error when an undefined variable is referenced. |
 
+### Lab 4 Tests
+| Test | Coverage |
+|---|---|
+| `00_initialization` | Declares values and prints initialized numbers, strings, booleans, and `NIL`; covers `PRINT` and `OUTPUT`. |
+| `01_set_updates` | Updates existing variables with both `SET` and its `<-` shorthand, confirming other bindings retain their values. |
+| `02_block_shadowing` | Verifies nested scopes shadow bindings, and assignments update only the nearest shadowed binding. |
+| `03_block_outer_assignment` | Verifies `SET` and `<-` shorthand update the nearest enclosing binding while declarations remain local to the block. |
+| `04_variable_to_variable` | Covers variable-to-variable initialization and updates using both `SET` and `<-`, including value-copy behavior. |
+| `05_no_output` | Verifies that initialization and assignment produce no output. |
+| `06_assignment_expression` | Verifies assignment within an expression and the updated variable value. |
+| `err_initialize_redeclaration` | Reports a runtime error when `INITIALIZE` redeclares a name in the same scope. |
+| `err_initialize_redeclaration_block` | Reports a runtime error when a block redeclares a name in that same block scope. |
+| `err_scope_leak` | Reports a runtime error when a block-local variable is referenced after its scope ends. |
+| `err_undefined_set` | Reports a runtime error when `SET` targets an undefined variable. |
+| `err_undefined_assignment` | Reports a runtime error when `<-` shorthand targets an undefined variable. |
+| `err_undefined_assignment_value` | Reports a runtime error when an assignment value references an undefined variable. |
+| `err_set_non_identifier` | Rejects a numeric literal as a `SET` target. |
+| `err_initialize_non_identifier` | Rejects a string literal as an `INITIALIZE` target. |
+| `err_set_keyword_target` | Rejects a reserved keyword as a `SET` target. |
+| `err_unclosed_block` | Rejects a `BEGIN` block missing its closing `END`. |
+
 Run locally with:
 ```bash
 curl -sSL https://raw.githubusercontent.com/WhiteLicorice/cmsc-124-harness/v1.1/run_tests.py -o run_tests.py
@@ -306,9 +350,20 @@ python3 run_tests.py tests/lab0
 python3 run_tests.py tests/lab1
 python3 run_tests.py tests/lab2
 python3 run_tests.py tests/lab3
+python3 run_tests.py tests/lab4
 ```
 
 ## Sample code
+
+For a working example of variable initialization, assignment, and local scope, see [`examples/budget.sudo`](examples/budget.sudo).
+
+Run with: `./run examples/budget.sudo`
+
+### Even numbers (planned)
+
+The following example demonstrates the intended control flow syntax and is not yet executable.
+
+Source: [`examples/even_numbers.sudo`](examples/even_numbers.sudo)
 ```text
 INITIALIZE counter <- 1
 FOR i IN 1 TO 5 DO
@@ -319,20 +374,20 @@ FOR i IN 1 TO 5 DO
 END FOR
 ```
 
-Output:
+Expected output:
 ```text
 2
 4
 ```
 
 ## Design rationale
-`SudoCode` was intentionally designed to capture the structural clarity of classic academic pseudocode while eliminating C-style syntax clutter. We explicitly decoupled our keywords to follow simple, clean, individual token blocks (such as processing `END` and `IF` as separate tokens rather than a single compound lexeme), allowing our upcoming parser rules to safely establish scope logic. We chose to separate declaration (`INITIALIZE`) from mutation (`SET`) to enforce absolute clarity when reading state transformations. 
+`SudoCode` was intentionally designed to capture the structural clarity of classic academic pseudocode while eliminating C-style syntax clutter. We explicitly decoupled our keywords to follow simple, clean, individual token blocks (such as processing `END` and `IF` as separate tokens rather than a single compound lexeme), allowing our parser rules to safely establish scope logic. We distinguish declaration (`INITIALIZE`), which creates a binding in the current scope, from mutation (`SET`), which updates the nearest existing binding. In Lab 4, `x <- value` is a shorthand for `SET x <- value` and follows the same update rules.
 
 Our most significant mid-design pivot was removing the dual assignment meaning of the `TO` keyword. Originally conceptualized for assignments (e.g., `SET x TO 5`), this created a parsing ambiguity with traditional `FOR i IN 1 TO 10` iteration limits. We resolved this conflict by adopting the universal pseudocode assignment arrow (`<-`) and reserving `TO` strictly for loop boundaries. We also opted out of using curly braces, leaning entirely into matching text boundaries (like `IF` paired with `END IF`) to keep program code clean, flowing, and readable. It was also decided to allow for alternative symbols such as `\|\|` and `&&` for shorthand input for more flexible code with the conceptualized language. 
 
 ## Known limitations
 - Standard multi-line block commenting structures are completely unsupported; documentation annotations are restricted strictly to single-line `>>` prefixes.
-- Compact mutating expressions such as `++`, `--`, or `+=` do not exist, requiring explicit manual assignments (`SET x <- x + 1`).
+- Compact mutating expressions such as `++`, `--`, or `+=` do not exist, requiring explicit manual assignments (`SET x <- x + 1` or its shorthand `x <- x + 1`).
 - Escape code literals (such as `\n` or `\t`) inside text strings are currently treated as uninterpreted character sets rather than active formatting commands.
 
 ## Changelog
@@ -341,3 +396,4 @@ Our most significant mid-design pivot was removing the dual assignment meaning o
 | Lab 1 | Lexical specifications defined; scanner implementation and lexical rules for tokens, operators, literals, comments, and whitespace established. |
 | Lab 2 | Expression grammar defined; parser, AST representation and printer, operator precedence and associativity, assignment and logical expressions, and syntax error handling established. |
 | Lab 3 | Expression evaluation implemented; runtime values, truthiness, arithmetic, string concatenation, comparisons, equality, logical operations, variable assignment, and runtime error handling established. |
+| Lab 4 | Statement execution and nested scopes established; `INITIALIZE` rejects same-scope redeclarations while allowing shadowing, and `SET` plus `<-` update the nearest existing binding. |

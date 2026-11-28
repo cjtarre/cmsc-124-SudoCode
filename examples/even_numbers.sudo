@@ -1,0 +1,9 @@
+>> Planned example: requires control flow support.
+
+INITIALIZE counter <- 1
+FOR i IN 1 TO 5 DO
+    IF i MOD 2 = 0 THEN
+        PRINT i
+        SET counter <- counter + 1
+    END IF
+END FOR
