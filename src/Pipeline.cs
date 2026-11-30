@@ -8,61 +8,40 @@ static class Pipeline {
         Stage stage,
         SudoEnvironment? environment = null
     ) {
-        // Collect errors encountered during scanning, parsing, or evaluation.
-        var e = new ErrorHandler();
+		// if (Gate(Code) is {} stageErr) return stageErr; >> exits upon error
+		// if (stage == ...)  >> benchmark stage
 
-        // Report errors before moving to the next stage.
+
+		// error-handling:
+        var e = new ErrorHandler();
         ExitCode? Gate(ExitCode failcon) => e.HasErrors ? Finish(e, failcon) : null;
 
-        // Scan the source.
-        var tokens = new Scanner(source, e).Run();
-
-        // Stop if the scanner reports a lexical error.
+        var tokens = new Scanner(source, e).Run(); // scan source
         if (Gate(ExitCode.StaticError) is {} scanFailed) return scanFailed;
-
-        // Return tokens directly when running the tokenizer.
         if (stage == Stage.Tokenize) return Finish(tokens);
 
-        // Lab 4: Parse and execute statements.
-        if (stage is Stage.Program or Stage.Repl) {
-            // REPL mode allows bare expressions and prints their results.
+        if (stage is Stage.Program or Stage.Repl) { // Lab 4
+            // REPL allows and prints bare expressions 
             bool isRepl = stage == Stage.Repl;
 
-            // Parse the complete input into statements.
             var statements = new Parser(tokens, e).RunStatements(isRepl);
+            if (Gate(ExitCode.StaticError) is {} parseFailed) return parseFailed;
 
-            // Do not execute any statements if parsing fails.
-            if (Gate(ExitCode.StaticError) is {} parseFailed)
-                return parseFailed;
-
-            // Execute statements using the supplied or a new environment.
             var evaluator = new Evaluator(statements, e, environment);
             evaluator.RunStatements(printExpressions: isRepl);
 
-            // Stop and report any runtime errors.
-            if (Gate(ExitCode.RuntimeError) is {} evalFailed)
-                return evalFailed;
-
+            if (Gate(ExitCode.RuntimeError) is {} evalFailed) return evalFailed;
             return ExitCode.Success;
         }
 
-        // Labs 2–3: Preserve the existing expression pipeline.
+        // Labs 2+3: preserve existing expression pipeline
         var ast = new Parser(tokens, e).Run();
-
-        // Report syntax errors before evaluating expressions.
-        if (Gate(ExitCode.StaticError) is {} legacyParseFailed)
-            return legacyParseFailed;
-
-        // Display the expression AST in parse mode.
+        if (Gate(ExitCode.StaticError) is {} legacyParseFailed) return legacyParseFailed;
         if (stage == Stage.Parse) return Finish(Expr.Print(ast));
 
-        // Evaluate expressions and print their results.
         var results = new Evaluator(ast, e).Run();
         Finish(results.Select(Utils.StringMe).ToList());
-
-        // Report runtime errors after evaluation.
-        if (Gate(ExitCode.RuntimeError) is {} legacyEvalFailed)
-            return legacyEvalFailed;
+        if (Gate(ExitCode.RuntimeError) is {} legacyEvalFailed) return legacyEvalFailed;
 
         return ExitCode.Success;
     }
