@@ -1,3 +1,5 @@
+using SudoCode;
+
 // Define the supported execution modes.
 enum Stage { Tokenize, Parse, Eval, Program, Repl }
 
@@ -28,6 +30,8 @@ static class Pipeline {
             if (Gate(ExitCode.StaticError) is {} parseFailed) return parseFailed;
 
             var evaluator = new Evaluator(statements, e, environment);
+            NativeFunctions.Register(evaluator.Environment); // Register natives once in environment
+			
             evaluator.RunStatements(printExpressions: isRepl);
 
             if (Gate(ExitCode.RuntimeError) is {} evalFailed) return evalFailed;

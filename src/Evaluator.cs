@@ -9,6 +9,8 @@ class Evaluator {
     private int _callDepth = 0;
     private readonly List<object?> _results = new();
 
+	// exposed read-only
+	public SudoEnvironment Environment => _environment;
 
     // Lab 2+3 configuration: evaluate expression
     public Evaluator(Expr ast, ErrorHandler error) {
