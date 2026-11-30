@@ -58,7 +58,7 @@ static class Pipeline {
 
         // Evaluate expressions and print their results.
         var results = new Evaluator(ast, e).Run();
-        Finish(results.Select(Evaluator.StringMe).ToList());
+        Finish(results.Select(Utils.StringMe).ToList());
 
         // Report runtime errors after evaluation.
         if (Gate(ExitCode.RuntimeError) is {} legacyEvalFailed)

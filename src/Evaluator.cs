@@ -83,12 +83,11 @@ class Evaluator {
         try {
             foreach (Statement statement in _statements) {
                 // Print bare expression results only in REPL mode.
-                if (printExpressions && statement is Statement.Expression expr) {
-                    Console.WriteLine(StringMe(Evaluate(expr.Value)));
-                }
                 else {
                     Execute(statement);
                 }
+                if (printExpressions && statement is Statement.Expression expr) 
+                    Console.WriteLine(Utils.StringMe(Evaluate(expr.Value)));
             }
         }
         catch (RuntimeError) {
@@ -115,7 +114,7 @@ class Evaluator {
                 break;
 
             case Statement.Print s:
-                Console.WriteLine(StringMe(Evaluate(s.Value)));
+                Console.WriteLine(Utils.StringMe(Evaluate(s.Value)));
                 break;
 
             case Statement.Expression s:
@@ -367,7 +366,7 @@ class Evaluator {
                     // arithmetic
                     case TokenType.PLUS:
                         if (left is double lNum && right is double rNum)  return lNum + rNum;
-                        if (left is string || right is string)  return StringMe(left) + StringMe(right);
+                        if (left is string || right is string) return Utils.StringMe(left) + Utils.StringMe(right);
                         throw Error($"Operands must be two numbers or two strings for operator '{b.Operator.Lexeme}'", b.Operator);
                     
                     case TokenType.MINUS:       CheckNumberOperands(b.Operator, left, right);
@@ -422,14 +421,6 @@ class Evaluator {
             }
         }
     }
-
-    // Convert a runtime value into its printable representation.
-    public static string StringMe(object? value) => value switch {
-        null => "nil",
-        bool b => b.ToString().ToLower(),
-        double d => d.ToString("G", CultureInfo.InvariantCulture),
-        _ => value.ToString()!
-    };
 
     // Determine whether a value is treated as true in logical operations.
     private bool IsTruthy(object? value) {
