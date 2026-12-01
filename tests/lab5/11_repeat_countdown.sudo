@@ -1,0 +1,10 @@
+>> REPEAT counts down to its stopping condition
+INITIALIZE count <- 3
+REPEAT
+    PRINT count
+    SET count <- count - 1
+UNTIL count = 0
+END REPEAT
+>> expect: 3
+>> expect: 2
+>> expect: 1

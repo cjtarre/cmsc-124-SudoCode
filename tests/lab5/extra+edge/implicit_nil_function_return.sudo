@@ -1,0 +1,4 @@
+FUNCTION empty()
+END FUNCTION
+PRINT empty()
+>> expect: nil

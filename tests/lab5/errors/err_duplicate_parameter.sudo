@@ -1,0 +1,8 @@
+>> Subroutine parameters must be unique
+
+FUNCTION invalid(a, a)
+    RETURN a
+END FUNCTION
+
+invalid(1, 2)
+>> expect runtime error: Duplicate parameter 'a'.

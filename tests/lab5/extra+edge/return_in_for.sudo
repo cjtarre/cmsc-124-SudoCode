@@ -1,0 +1,14 @@
+>> RETURN exits a function from inside FOR
+FUNCTION find_in_range(target, start, end)
+    FOR i IN start TO end DO
+        IF i = target THEN
+            RETURN "found " + i
+        END IF
+    END FOR
+    RETURN "not found"
+END FUNCTION
+
+PRINT find_in_range(5, 1, 10)
+PRINT find_in_range(15, 1, 10)
+>> expect: found 5
+>> expect: not found

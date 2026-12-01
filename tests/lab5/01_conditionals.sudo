@@ -1,3 +1,5 @@
+>> Test conditionals branching result
+
 IF TRUE THEN
     PRINT "then"
 ELSE

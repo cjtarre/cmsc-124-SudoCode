@@ -1,0 +1,8 @@
+>> PROCEDURE arity checking exceed
+
+PROCEDURE two_args(a, b)
+    PRINT a + b
+END PROCEDURE
+
+two_args(1, 2, 3)
+>> expect runtime error: Expected 2 arguments but got 3.

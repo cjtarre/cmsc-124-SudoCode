@@ -1,0 +1,8 @@
+>> Fractional FOR steps remain inclusive
+
+FOR i IN 1 TO 2 STEP 0.5 DO
+    PRINT i
+END FOR
+>> expect: 1
+>> expect: 1.5
+>> expect: 2

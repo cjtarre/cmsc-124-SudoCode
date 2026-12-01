@@ -1,0 +1,8 @@
+>> FOR step may not divide the range evenly
+FOR i IN 1 TO 10 STEP 3 DO
+    PRINT i
+END FOR
+>> expect: 1
+>> expect: 4
+>> expect: 7
+>> expect: 10

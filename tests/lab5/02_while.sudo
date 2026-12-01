@@ -9,11 +9,6 @@ END WHILE
 >> expect: 2
 >> expect: 3
 
->> A false condition skips the body.
-WHILE FALSE DO
-    PRINT "unexpected"
-END WHILE
-
 >> Combine repetition and conditionals.
 INITIALIZE n <- 1
 

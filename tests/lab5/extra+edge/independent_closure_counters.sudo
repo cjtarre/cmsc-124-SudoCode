@@ -1,0 +1,20 @@
+>> Separate closures maintain independent captured state
+FUNCTION make_counter()
+    INITIALIZE count <- 0
+    FUNCTION counter()
+        SET count <- count + 1
+        RETURN count
+    END FUNCTION
+    RETURN counter
+END FUNCTION
+
+INITIALIZE c1 <- make_counter()
+INITIALIZE c2 <- make_counter()
+PRINT c1()
+PRINT c1()
+PRINT c2()
+PRINT c1()
+>> expect: 1
+>> expect: 2
+>> expect: 1
+>> expect: 3

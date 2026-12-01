@@ -1,0 +1,14 @@
+>> RETURN works in an IF without ELSE
+FUNCTION test_return_if(n)
+    IF n > 0 THEN
+        RETURN "positive"
+    END IF
+    RETURN "non-positive"
+END FUNCTION
+
+PRINT test_return_if(5)
+PRINT test_return_if(-1)
+PRINT test_return_if(0)
+>> expect: positive
+>> expect: non-positive
+>> expect: non-positive

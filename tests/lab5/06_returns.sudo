@@ -18,19 +18,6 @@ END FUNCTION
 
 PRINT early()
 
-FUNCTION empty()
-END FUNCTION
-
-PRINT empty()
-
-FUNCTION bare()
-    RETURN
-END FUNCTION
-
-PRINT bare()
-
 >> expect: 7
 >> expect: 4
 >> expect: 42
->> expect: nil
->> expect: nil

@@ -1,0 +1,2 @@
+PRINT SUBSTRING("SudoCode", 7, 2)
+>> expect: de

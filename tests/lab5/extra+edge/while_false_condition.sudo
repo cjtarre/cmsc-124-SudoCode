@@ -1,0 +1,4 @@
+WHILE FALSE DO
+    PRINT "unexpected"
+END WHILE
+>> expect nothing

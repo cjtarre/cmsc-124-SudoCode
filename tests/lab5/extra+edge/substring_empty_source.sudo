@@ -1,0 +1,2 @@
+PRINT SUBSTRING("", 1, 0) + "empty"
+>> expect: empty

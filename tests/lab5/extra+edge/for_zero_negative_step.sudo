@@ -1,0 +1,5 @@
+>> FOR start less than end with negative step performs zero iterations
+FOR i IN 1 TO 5 STEP -1 DO
+    PRINT "should not print"
+END FOR
+>> expect nothing

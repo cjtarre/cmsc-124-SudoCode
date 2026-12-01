@@ -1,0 +1,6 @@
+>> Function calls may be nested and chained
+FUNCTION add1(x) RETURN x + 1 END FUNCTION
+FUNCTION add2(x) RETURN x + 2 END FUNCTION
+
+PRINT add1(add2(add1(0)))
+>> expect: 4

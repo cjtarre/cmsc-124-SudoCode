@@ -1,0 +1,16 @@
+>> A nested subroutine captures and updates outer variables
+
+FUNCTION make_incrementer(start)
+    INITIALIZE value <- start
+    FUNCTION increment(amount)
+        SET value <- value + amount
+        RETURN value
+    END FUNCTION
+    RETURN increment
+END FUNCTION
+
+INITIALIZE bump <- make_incrementer(10)
+PRINT bump(1)
+PRINT bump(2)
+>> expect: 11
+>> expect: 13

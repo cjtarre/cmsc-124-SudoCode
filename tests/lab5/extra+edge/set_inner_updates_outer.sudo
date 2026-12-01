@@ -1,0 +1,7 @@
+>> SET inside an inner block updates an outer variable
+INITIALIZE y <- 10
+BEGIN
+    SET y <- 20
+END
+PRINT y
+>> expect: 20

@@ -1,6 +1,5 @@
 >> Repeat until the condition becomes true.
 INITIALIZE i <- 1
-
 REPEAT
     PRINT i
     SET i <- i + 1
@@ -10,16 +9,8 @@ END REPEAT
 >> expect: 2
 >> expect: 3
 
->> Execute at least once.
-REPEAT
-    PRINT "once"
-UNTIL TRUE
-END REPEAT
->> expect: once
-
 >> Combine repetition and conditionals.
 INITIALIZE n <- 1
-
 REPEAT
     IF n MOD 2 = 0 THEN
         PRINT n

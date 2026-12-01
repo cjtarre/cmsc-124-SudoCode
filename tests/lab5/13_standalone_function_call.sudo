@@ -1,0 +1,8 @@
+>> Standalone function calls discard their result
+FUNCTION side_effect()
+    PRINT "side effect"
+    RETURN "ignored"
+END FUNCTION
+
+side_effect()
+>> expect: side effect

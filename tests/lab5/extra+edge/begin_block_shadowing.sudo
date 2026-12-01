@@ -1,0 +1,9 @@
+>> BEGIN block creates a new scope
+INITIALIZE x <- 1
+BEGIN
+    INITIALIZE x <- 2
+    PRINT "inner: " + x
+END
+PRINT "outer: " + x
+>> expect: inner: 2
+>> expect: outer: 1

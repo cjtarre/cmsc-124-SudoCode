@@ -1,0 +1,6 @@
+>> REPEAT stops immediately when its condition is true
+REPEAT
+    PRINT "first"
+UNTIL TRUE
+END REPEAT
+>> expect: first

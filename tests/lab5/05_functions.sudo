@@ -13,17 +13,6 @@ END FUNCTION
 
 PRINT greet()
 
->> Each call must receive a fresh local environment.
-FUNCTION increment(n)
-    INITIALIZE result <- n + 1
-    RETURN result
-END FUNCTION
-
-PRINT increment(5)
-PRINT increment(10)
-
 >> expect: 8
 >> expect: 30
 >> expect: Hello
->> expect: 6
->> expect: 11

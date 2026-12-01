@@ -1,0 +1,4 @@
+>> TYPEOF requires exactly 1 argument
+
+PRINT TYPEOF()
+>> expect runtime error: Expected 1 arguments but got 0.

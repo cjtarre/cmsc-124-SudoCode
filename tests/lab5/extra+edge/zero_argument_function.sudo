@@ -1,0 +1,6 @@
+>> Zero-argument function returns a value
+FUNCTION no_args()
+    RETURN "empty"
+END FUNCTION
+PRINT no_args()
+>> expect: empty

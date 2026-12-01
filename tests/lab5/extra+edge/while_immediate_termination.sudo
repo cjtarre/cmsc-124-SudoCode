@@ -1,0 +1,6 @@
+>> WHILE with a false initial condition executes zero times
+INITIALIZE n <- 0
+WHILE n > 0 DO
+    PRINT "never"
+END WHILE
+>> expect nothing

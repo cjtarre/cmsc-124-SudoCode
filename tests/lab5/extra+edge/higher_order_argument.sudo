@@ -1,0 +1,11 @@
+>> A function may receive another function as an argument
+FUNCTION apply_twice(f, x)
+    RETURN f(f(x))
+END FUNCTION
+
+FUNCTION double(x)
+    RETURN x * 2
+END FUNCTION
+
+PRINT apply_twice(double, 3)
+>> expect: 12

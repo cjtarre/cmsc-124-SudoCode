@@ -1,0 +1,14 @@
+>> Procedure RETURN stops a nested loop
+
+PROCEDURE stop_loop()
+    FOR i IN 1 TO 5 DO
+        IF i = 3 THEN
+            RETURN "stop"
+        END IF
+        PRINT i
+    END FOR
+END PROCEDURE
+
+stop_loop()
+>> expect: 1
+>> expect: 2
