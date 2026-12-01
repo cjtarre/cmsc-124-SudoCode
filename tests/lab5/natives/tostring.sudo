@@ -1,0 +1,36 @@
+>> TOSTRING native function
+
+>> Convert primitive values
+PRINT TOSTRING(42)
+>> expect: 42
+
+PRINT TOSTRING(3.14)
+>> expect: 3.14
+
+PRINT TOSTRING("hello")
+>> expect: hello
+
+PRINT TOSTRING(TRUE)
+>> expect: true
+
+PRINT TOSTRING(FALSE)
+>> expect: false
+
+PRINT TOSTRING(NIL)
+>> expect: nil
+
+>> Convert expressions and subroutines
+PRINT TOSTRING(1 + 2)
+>> expect: 3
+
+FUNCTION greet()
+END FUNCTION
+
+PRINT TOSTRING(greet)
+>> expect: <function greet>
+
+PROCEDURE announce()
+END PROCEDURE
+
+PRINT TOSTRING(announce)
+>> expect: <procedure announce>

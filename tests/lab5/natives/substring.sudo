@@ -1,0 +1,33 @@
+>> SUBSTRING native function
+
+>> Extract from the beginning, middle, and end
+PRINT SUBSTRING("SudoCode", 1, 4)
+>> expect: Sudo
+
+PRINT SUBSTRING("SudoCode", 5, 4)
+>> expect: Code
+
+PRINT SUBSTRING("SudoCode", 8, 1)
+>> expect: e
+
+>> Whole source and exact end boundary
+PRINT SUBSTRING("SudoCode", 1, 8)
+>> expect: SudoCode
+
+PRINT SUBSTRING("SudoCode", 7, 2)
+>> expect: de
+
+>> Zero-length substrings, including at the end and on empty source
+PRINT SUBSTRING("abc", 2, 0) + "!"
+>> expect: !
+
+PRINT SUBSTRING("abc", 4, 0) + "!"
+>> expect: !
+
+PRINT SUBSTRING("", 1, 0) + "empty"
+>> expect: empty
+
+>> Evaluate source and range expressions
+INITIALIZE source <- "abcdef"
+PRINT SUBSTRING(source, 1 + 2, 2)
+>> expect: cd

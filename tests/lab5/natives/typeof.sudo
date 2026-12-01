@@ -1,0 +1,78 @@
+>> TYPEOF native function
+
+>> Primitives
+PRINT TYPEOF(42)
+>> expect: NUMBER
+
+PRINT TYPEOF(3.14)
+>> expect: NUMBER
+
+PRINT TYPEOF("hello")
+>> expect: STRING
+
+PRINT TYPEOF("")
+>> expect: STRING
+
+PRINT TYPEOF(TRUE)
+>> expect: BOOLEAN
+
+PRINT TYPEOF(FALSE)
+>> expect: BOOLEAN
+
+PRINT TYPEOF(NIL)
+>> expect: NIL
+
+>> Variables holding primitives
+INITIALIZE x <- 100
+PRINT TYPEOF(x)
+>> expect: NUMBER
+
+SET x <- "changed"
+PRINT TYPEOF(x)
+>> expect: STRING
+
+SET x <- NIL
+PRINT TYPEOF(x)
+>> expect: NIL
+
+>> Expressions
+PRINT TYPEOF(1 + 2)
+>> expect: NUMBER
+
+PRINT TYPEOF("a" + "b")
+>> expect: STRING
+
+PRINT TYPEOF(TRUE AND FALSE)
+>> expect: BOOLEAN
+
+PRINT TYPEOF(5 > 3)
+>> expect: BOOLEAN
+
+>> Functions and procedures
+FUNCTION add(a, b)
+    RETURN a + b
+END FUNCTION
+
+PRINT TYPEOF(add)
+>> expect: SUBROUTINE
+
+PROCEDURE greet()
+    PRINT "hi"
+END PROCEDURE
+
+PRINT TYPEOF(greet)
+>> expect: SUBROUTINE
+
+>> Call results
+PRINT TYPEOF(add(1, 2))
+>> expect: NUMBER
+
+FUNCTION returns_nil()
+END FUNCTION
+
+PRINT TYPEOF(returns_nil())
+>> expect: NIL
+
+>> Nested TYPEOF
+PRINT TYPEOF(TYPEOF(42))
+>> expect: STRING
