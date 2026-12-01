@@ -4,5 +4,5 @@ interface ICallable {
     int Arity { get; }
 
     // Execute the callable with evaluated arguments.
-    object? Call(Evaluator evaluator, IReadOnlyList<object?> arguments);
+    object? Call(Evaluator evaluator, IReadOnlyList<object?> arguments, Token callToken);
 }

@@ -5,7 +5,7 @@ namespace SudoCode;
 internal class TypeOf : ICallable {
     public int Arity => 1;
 
-    public object? Call(Evaluator evaluator, IReadOnlyList<object?> arguments) {
+    public object? Call(Evaluator evaluator, IReadOnlyList<object?> arguments, Token callToken) {
         return arguments[0] switch {
             null => "NIL",
             bool => "BOOLEAN",

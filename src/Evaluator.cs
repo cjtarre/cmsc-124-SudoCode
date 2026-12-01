@@ -1,4 +1,4 @@
-class Evaluator {
+public class Evaluator {
     // private fields
     private readonly Expr? _AST;
     private readonly IReadOnlyList<Statement>? _statements;
@@ -48,6 +48,7 @@ class Evaluator {
         _error.Report("Runtime", message);
         return new RuntimeError(message);
     }
+	internal void RaiseRuntimeError(string message, Token token) => throw Error(message, token);
 
     // Labs 2+3: evaluate expressions and collect their results.
     public IReadOnlyList<object?> Run() {
@@ -256,7 +257,7 @@ class Evaluator {
                 List<object?> arguments = [];
 
                 foreach (Expr argument in c.Arguments) arguments.Add(Evaluate(argument));
-                return callable.Call(this, arguments);
+                return callable.Call(this, arguments, c.Paren);
             }
 
             case Expr.Assignment a:{
