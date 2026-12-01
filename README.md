@@ -16,19 +16,19 @@
 ## Running it
 | Command | What it does |
 |---|---|
-| `./run <file>` | [Executes a program. Available from Lab 4.] |
+| `./run <file>` | Executes a `.sudo` program. |
 | `./run --tokenize <file>` | Prints the token stream to standard output. |
 | `./run --parse <file>` | Prints the parsed tree. |
-| `./run --eval <file>` | [Evaluates each expression and prints its value.] |
-| `./run` | [Starts the REPL.] |
+| `./run --eval <file>` | Evaluates each top-level expression and prints its value. |
+| `./run` | Starts the REPL; enter `exit` to leave. |
 
-Exit codes: 
-- `0`: When a program runs or tokenizes completely without any lexical, syntactic, or execution failures. 
-- `65`: When a static error is encountered (such as a lexical flaw or invalid character during tokenization).
-- `70`: When a runtime exception is thrown during evaluation.
+Exit codes:
+- `0`: The selected operation completes without errors.
+- `65`: A source, lexical, parse, or file-access error occurs.
+- `70`: A runtime error occurs during evaluation.
 
 ## File extension
-`.sudo` - a stylized abbreviation of the word '*pseudo*'.
+Language programs use the `.sudo` extension, which is a stylized abbreviation of the word '*pseudo*'.
 
 ## Lexical structure
 ### Keywords
@@ -40,13 +40,17 @@ All keywords in this language are defined and written in uppercase. Control flow
 | `INPUT` | Receives raw input streams from the tracking host environment context. |
 | `OUTPUT` / `PRINT` | Displays stringified evaluation representations to the standard stdout terminal stream. |
 | `IF` / `THEN` / `ELSE` | Controls conditional multi-branch logical flow paths. |
-| `FOR` / `EACH` / `IN` / `TO` / `STEP` | Handles counter and range-based sequence loops. |
+| `FOR` / `IN` / `TO` / `STEP` | Handles counter and range-based loops. |
 | `WHILE` / `DO` | Spawns traditional conditional execution iteration tracks. |
 | `REPEAT` / `UNTIL` | Spawns standard bottom-driven boundary loop structures. |
-| `CASE` / `OF` / `DEFAULT` | Manages structural multi-option expression selections. |
 | `FUNCTION` / `PROCEDURE` / `RETURN` | Formulates explicit modular routine structures and scope executions; invoke a routine with `identifier(arguments)`. |
 | `BEGIN` | Opens a new local block scope. |
 | `END` | Closes a block, control flow statement, or subroutine. |
+
+### Unimplemented Keywords
+| `INPUT` | Receiving raw input streams from the tracking host environment context. |
+| `EACH` | Collections iteration loops. |
+| `CASE` / `OF` / `DEFAULT` | Manages structural multi-option expression selections. |
 
 ### Master Token Registry
 ```
@@ -109,8 +113,7 @@ EOF
 - Grouping delimiters: Standard parentheses `(` and `)` are used to force expression precedence and enclose function/procedure parameters.
 - Token separators: 
   - Commas `,` are used to separate parameters in subroutine declarations and arguments in calls.
-  - Colons `:` mark branch blocks inside conditional `CASE` statements
-  - Dots `.` are used as an explicit member access operator for dot notation structures.
+  - Colons `:`, brackets `[` and `]`, and dots `.` are recognized by the scanner but are not currently used by the grammar.
 
 ## Token output format
 ```
@@ -221,7 +224,7 @@ NOT 3 → (NOT 3.0)
 - **Strings**: Stored and tracked as native .NET `string` objects.
 - **Booleans**: Represented via native C# `bool` flags (`true` and `false`).
 - **Nil**: Represents the explicit absence of a value, mapped straight to a native C# `null` reference value.
-- **Callable values**: User-defined functions and procedures are represented by `UserCallable` objects that implement the `ICallable` interface.
+- **Callable values**: Native functions and user-defined functions and procedures implement the `ICallable` interface. User-defined callables capture their defining environment.
 
 ### Value printing
 - Numbers: Prints without trailing decimals if it is an integer representation (e.g., `5`), or with explicit fractional scales if a true floating-point value is maintained (e.g., `5.25`).
@@ -281,7 +284,18 @@ NOT 3 → (NOT 3.0)
 - Illegal return: Executing `RETURN` outside a subroutine produces a runtime error with exit code `70`.
 
 ## Native functions
-*To be defined in a later lab activity.*
+Native functions are available in programs and the REPL. They are registered in
+the global environment and may be called like user-defined functions.
+
+| Name | Arguments | Returns | Notes |
+|---|---|---|---|
+| `TYPEOF(value)` | One value | `STRING` | Returns `NUMBER`, `STRING`, `BOOLEAN`, `NIL`, or `SUBROUTINE`. |
+| `TOSTRING(value)` | One value | `STRING` | Converts a value to text; `NIL` becomes `nil`, Booleans are lowercase, and numbers use invariant-culture formatting. |
+| `SUBSTRING(source, start, length)` | `STRING`, `NUMBER`, `NUMBER` | `STRING` | `start` is a 1-based whole number; `length` is a non-negative whole number. |
+
+`SUBSTRING` reports a runtime error if `source` is not a string, either numeric argument is not a whole number, `start` is less than 1, `length` is negative, or the requested range exceeds the source. A zero-length slice is valid at any start from the first character through the position immediately after the last character, including for an empty source.
+
+Native calls with the wrong arity or invalid arguments produce a runtime diagnostic at the call site, formatted as `[Line N] Runtime Error: ...`, and exit with code `70`.
 
 ## Errors and diagnostics
 Message format:
@@ -306,6 +320,10 @@ Message format:
 | tests/lab3 | Evaluator | inline | `--eval` |
 | tests/lab4 | Context | inline | none |
 | tests/lab5 | Functions | inline | none |
+
+Test catalogs below summarize coverage by group rather than listing every
+individual case. Labs 1–4 keep their cases in the lab root; Lab 5 additionally
+separates native-function, edge, and runtime-error cases into subfolders.
 
 ### Lab 1 Tests
 | Test | Coverage |
@@ -387,26 +405,16 @@ Message format:
 | `err_unclosed_block` | Rejects a `BEGIN` block missing its closing `END`. |
 
 ### Lab 5 Tests
-| Test | Coverage |
-|---|---|
-| `00_short_circuit` | Verifies short-circuit evaluation of `AND` and `OR`, Boolean results, and `XOR` behavior. |
-| `01_conditionals` | Covers conditional branches, optional `ELSE`, and nested conditional statements. |
-| `02_while` | Verifies condition-controlled repetition, zero iterations, and nested control flow. |
-| `03_for` | Covers inclusive ranges, default and explicit steps, negative steps, zero iterations, and loop scope. |
-| `04_repeat` | Verifies post-condition repetition, execution at least once, and nested control flow. |
-| `05_functions` | Covers function calls, parameter binding, zero-argument functions, and fresh local environments. |
-| `06_returns` | Verifies explicit returns, early returns from nested statements, and implicit `NIL` results. |
-| `07_procedures` | Verifies standalone procedure calls, parameter binding, and repetition within procedures. |
-| `08_standalone_calls` | Confirms that standalone function calls discard their return values in program mode. |
-| `err_call_non_callable` | Reports a runtime error when a non-callable value is invoked. |
-| `err_call_too_few` | Reports a runtime error when a call receives too few arguments. |
-| `err_call_too_many` | Reports a runtime error when a call receives too many arguments. |
-| `err_for_non_number` | Reports a runtime error for non-numeric loop operands. |
-| `err_for_scope_leak` | Reports a runtime error when a loop-local variable is referenced outside its scope. |
-| `err_for_zero_step` | Reports a runtime error when a loop uses a zero step. |
-| `err_return_outside` | Reports a runtime error when `RETURN` executes outside a subroutine. |
-| `err_standalone_call_expression` | Rejects a standalone call combined with an arithmetic expression in program mode. |
-| `placeholder` | Temporary smoke test for the Lab 5 test suite. |
+The numbered core suites are at the Lab 5 root and run consecutively from `00` through `14`. Boundary and special-case suites use the unnumbered `extra+edge/` folder; native-function suites are grouped under `natives/`; runtime errors remain under `errors/`.
+
+| Group | Location | Coverage |
+|---|---|---|
+| Core | `tests/lab5/` | Operators, control flow, functions, procedures, recursion, and calls. |
+| Edge | `tests/lab5/extra+edge/` | Boundary ranges, empty/zero-argument behavior, unusual returns, shadowing, and native substring boundaries. |
+| TYPEOF | `tests/lab5/natives/typeof.sudo` | Primitive and subroutine types, expressions, variables, and nested calls. |
+| TOSTRING | `tests/lab5/natives/tostring.sudo` | Primitive values, expressions, and subroutines. |
+| SUBSTRING | `tests/lab5/natives/substring.sudo` | Source slicing and expression arguments. |
+| Runtime errors | `tests/lab5/errors/` | Invalid calls, arguments, loop ranges, and native-function inputs. |
 
 Run locally with:
 ```bash
@@ -450,6 +458,28 @@ Expected output:
 4
 ```
 
+### Prime numbers
+
+This example uses `isPrime` to test divisors, then `printPrimes` to list primes through 20 and return their count. It demonstrates functions, loops, conditionals, and early returns.
+
+Source: [`examples/prime_numbers.sudo`](examples/prime_numbers.sudo)
+
+Run with: `./run examples/prime_numbers.sudo`
+
+Expected output:
+```text
+Prime numbers up to 20:
+2
+3
+5
+7
+11
+13
+17
+19
+Total primes: 8
+```
+
 ### Functions and procedures
 
 Functions return values that can be used within expressions, while procedures
@@ -479,13 +509,12 @@ Result: 8
 Our most significant mid-design pivot was removing the dual assignment meaning of the `TO` keyword. Originally conceptualized for assignments (e.g., `SET x TO 5`), this created a parsing ambiguity with traditional `FOR i IN 1 TO 10` iteration limits. We resolved this conflict by adopting the universal pseudocode assignment arrow (`<-`) and reserving `TO` strictly for loop boundaries. We also opted out of using curly braces, leaning entirely into matching text boundaries (like `IF` paired with `END IF`) to keep program code clean, flowing, and readable. It was also decided to allow for alternative symbols such as `\|\|` and `&&` for shorthand input for more flexible code with the conceptualized language. 
 
 ## Known limitations
-- Standard multi-line block commenting structures are completely unsupported; documentation annotations are restricted strictly to single-line `>>` prefixes.
-- Compact mutating expressions such as `++`, `--`, or `+=` do not exist, requiring explicit manual assignments (`SET x <- x + 1` or its shorthand `x <- x + 1`).
+- Only line comments (`>>`) are supported; Standard multi-line block commenting structures are completely unsupported; documentation annotations are restricted strictly to single-line `>>` prefixes.
+- Compact mutating expressions such as `++`, `--`, or `+=` are not supported; use `SET x <- x + 1` or `x <- x + 1`.
 - Escape code literals (such as `\n` or `\t`) inside text strings are currently treated as uninterpreted character sets rather than active formatting commands.
-
+- `INPUT`, `EACH`, `CASE`, `OF`, and `DEFAULT` are reserved and scanned as keywords but are not implemented as statements. Brackets and dots are also tokenized but have no grammar or runtime behavior.
 - Multiline REPL input currently supports `BEGIN ... END` blocks but does not yet fully support compound control flow and subroutine declarations.
 - Deep recursive calls are limited by the host runtime's call stack.
-- Native functions are not yet implemented.
 
 ## Changelog
 | Activity | What changed in the language |
@@ -494,4 +523,4 @@ Our most significant mid-design pivot was removing the dual assignment meaning o
 | Lab 2 | Expression grammar defined; parser, AST representation and printer, operator precedence and associativity, assignment and logical expressions, and syntax error handling established. |
 | Lab 3 | Expression evaluation implemented; runtime values, truthiness, arithmetic, string concatenation, comparisons, equality, logical operations, variable assignment, and runtime error handling established. |
 | Lab 4 | Statement execution and nested scopes established; `INITIALIZE` rejects same-scope redeclarations while allowing shadowing, and `SET` plus `<-` update the nearest existing binding. |
-| Lab 5 | Short-circuit evaluation, conditional statements, loops, subroutine declarations, callable execution, parameter binding, lexical environment capture, return handling, and standalone calls implemented. |
+| Lab 5 | Short-circuit evaluation, conditional statements, loops, subroutine declarations, native functions (`TYPEOF`, `TOSTRING`, and `SUBSTRING`), callable execution, parameter binding, lexical environment capture, return handling, and standalone calls implemented. |
