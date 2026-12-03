@@ -275,7 +275,8 @@ NOT 3 → (NOT 3.0)
 - Declaration: `FUNCTION` and `PROCEDURE` register named callable values in the current environment when their declarations execute.
 - Arguments: Arguments are evaluated from left to right in the caller's environment and bound to local parameters.
 - Execution: Each call creates a fresh local environment, allowing repeated calls to maintain separate local bindings.
-- Lexical capture: A user-defined callable retains a reference to its defining environment.
+- Lexical capture: A user-defined callable retains a reference to its defining environment. Names are resolved through this environment rather than the caller's environment.
+- Loop capture: Closures created during a `FOR` loop share its loop variable binding. Escaping closures observe the final value of that binding.
 - Return behavior: `RETURN` exits the current subroutine, including from nested control flow statements. A function without a return value produces `NIL`.
 - Procedures: A procedure produces `NIL`, even when its return statement contains an expression.
 - Context restoration: The caller's environment is restored after normal completion, an explicit return, or a runtime error.
@@ -293,7 +294,7 @@ the global environment and may be called like user-defined functions.
 | `TOSTRING(value)` | One value | `STRING` | Converts a value to text; `NIL` becomes `nil`, Booleans are lowercase, and numbers use invariant-culture formatting. |
 | `SUBSTRING(source, start, length)` | `STRING`, `NUMBER`, `NUMBER` | `STRING` | `start` is a 1-based whole number; `length` is a non-negative whole number. |
 
-`SUBSTRING` reports a runtime error if `source` is not a string, either numeric argument is not a whole number, `start` is less than 1, `length` is negative, or the requested range exceeds the source. A zero-length slice is valid at any start from the first character through the position immediately after the last character, including for an empty source.
+`SUBSTRING` reports a runtime error if `source` is not a string, either numeric argument is not a whole number, `start` is less than 1, `length` is negative, or the requested range exceeds the source. A zero-length slice is valid at any start from the first character through the position immediately after the last character, including for an empty source. Numeric ranges are validated before integer conversion to prevent overflow.
 
 Native calls with the wrong arity or invalid arguments produce a runtime diagnostic at the call site, formatted as `[Line N] Runtime Error: ...`, and exit with code `70`.
 
@@ -410,11 +411,11 @@ The numbered core suites are at the Lab 5 root and run consecutively from `00` t
 | Group | Location | Coverage |
 |---|---|---|
 | Core | `tests/lab5/` | Operators, control flow, functions, procedures, recursion, and calls. |
-| Edge | `tests/lab5/extra+edge/` | Boundary ranges, empty/zero-argument behavior, unusual returns, shadowing, and native substring boundaries. |
+| Edge | `tests/lab5/extra+edge/` | Boundary ranges, empty/zero-argument behavior, unusual returns, shadowing, lexical scope, loop capture, and native substring boundaries. |
 | TYPEOF | `tests/lab5/natives/typeof.sudo` | Primitive and subroutine types, expressions, variables, and nested calls. |
 | TOSTRING | `tests/lab5/natives/tostring.sudo` | Primitive values, expressions, and subroutines. |
 | SUBSTRING | `tests/lab5/natives/substring.sudo` | Source slicing and expression arguments. |
-| Runtime errors | `tests/lab5/errors/` | Invalid calls, arguments, loop ranges, and native-function inputs. |
+| Runtime errors | `tests/lab5/errors/` | Invalid calls, arguments, loop ranges, native-function inputs, and substring overflow boundaries. |
 
 Run locally with:
 ```bash

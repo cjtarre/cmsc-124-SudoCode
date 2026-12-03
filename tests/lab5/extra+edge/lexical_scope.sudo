@@ -1,0 +1,14 @@
+>> Verify lexical scope instead of caller scope
+INITIALIZE value <- 10
+
+FUNCTION read_value()
+    RETURN value
+END FUNCTION
+
+FUNCTION caller()
+    INITIALIZE value <- 20
+    RETURN read_value()
+END FUNCTION
+
+PRINT caller()
+>> expect: 10

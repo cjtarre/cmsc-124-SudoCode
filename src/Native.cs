@@ -48,22 +48,23 @@ internal class Substring : ICallable {
 			return null;
 		}
 
-		int start = (int)dStart - 1;
-		int len = (int)dLen;
-
-		if (start < 0){
+		if (dStart < 1){
 			evaluator.RaiseRuntimeError("SUBSTRING is 1-indexed.", callToken);
 			return null;
 		}
-		if (len < 0){
+		if (dLen < 0){
 			evaluator.RaiseRuntimeError("SUBSTRING expects non-negative LENGTH", callToken);
 			return null;
 		}
 
-		if (start + len > source.Length){
+		if (dStart - 1 > source.Length ||
+			dLen > source.Length - (dStart - 1)){
 			evaluator.RaiseRuntimeError("SUBSTRING range exceeds SOURCE.", callToken);
 			return null;
 		}
+
+		int start = (int)(dStart - 1);
+		int len = (int)dLen;
 
 		return source.Substring(start, len);
     }
