@@ -44,7 +44,7 @@ internal class Substring : ICallable {
 		}
 		
 		if (arguments[2] is not double dLen || dLen % 1 != 0) {
-			evaluator.RaiseRuntimeError("SUBSTRING expects a whole number for END.", callToken);
+			evaluator.RaiseRuntimeError("SUBSTRING expects a whole number for LENGTH.", callToken);
 			return null;
 		}
 

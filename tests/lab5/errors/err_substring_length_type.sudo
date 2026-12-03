@@ -2,4 +2,4 @@
 
 PRINT SUBSTRING("abc", 1, "1")
 
->> expect runtime error: [Line 3] Runtime Error: SUBSTRING expects a whole number for END.
+>> expect runtime error: [Line 3] Runtime Error: SUBSTRING expects a whole number for LENGTH.
