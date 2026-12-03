@@ -48,6 +48,8 @@ All keywords in this language are defined and written in uppercase. Control flow
 | `END` | Closes a block, control flow statement, or subroutine. |
 
 ### Unimplemented Keywords
+| Keyword | Purpose |
+|---|---|
 | `INPUT` | Receiving raw input streams from the tracking host environment context. |
 | `EACH` | Collections iteration loops. |
 | `CASE` / `OF` / `DEFAULT` | Manages structural multi-option expression selections. |
@@ -266,7 +268,7 @@ NOT 3 → (NOT 3.0)
 
 - `IF ... THEN ... ELSE ... END IF`: Executes the selected branch according to the condition's truthiness. The `ELSE` branch is optional.
 - `WHILE ... DO ... END WHILE`: Checks its condition before each iteration.
-- `FOR ... IN ... TO ... STEP ... DO ... END FOR`: Iterates over an inclusive numeric range. The default step is `1`; negative steps are supported, while a zero step produces a runtime error.
+- `FOR ... IN ... TO ... STEP ... DO ... END FOR`: Iterates over an inclusive numeric range. The default step is `1`; negative steps are supported, while a zero step produces a runtime error. Non-finite range values and steps that cannot advance the loop counter also produce runtime errors.
 - `REPEAT ... UNTIL ... END REPEAT`: Executes its body at least once and stops when the condition becomes truthy.
 - Control flow bodies execute in local block environments.
 
@@ -520,6 +522,7 @@ Our most significant mid-design pivot was removing the dual assignment meaning o
 ## Changelog
 | Activity | What changed in the language |
 |---|---|
+| Lab 0 | Project setup, build and run scripts, initial test harness, and CI configuration established. |
 | Lab 1 | Lexical specifications defined; scanner implementation and lexical rules for tokens, operators, literals, comments, and whitespace established. |
 | Lab 2 | Expression grammar defined; parser, AST representation and printer, operator precedence and associativity, assignment and logical expressions, and syntax error handling established. |
 | Lab 3 | Expression evaluation implemented; runtime values, truthiness, arithmetic, string concatenation, comparisons, equality, logical operations, variable assignment, and runtime error handling established. |
