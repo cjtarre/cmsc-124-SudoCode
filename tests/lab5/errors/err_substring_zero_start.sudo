@@ -1,0 +1,5 @@
+>> SUBSTRING START is 1-indexed
+
+PRINT SUBSTRING("abc", 0, 1)
+
+>> expect runtime error: [Line 3] Runtime Error: SUBSTRING is 1-indexed.

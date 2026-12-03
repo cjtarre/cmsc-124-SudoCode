@@ -1,0 +1,6 @@
+FOR i IN 1 TO 2 DO
+    INITIALIZE temp <- i
+END FOR
+
+PRINT i
+>> expect runtime error: Undefined variable 'i'

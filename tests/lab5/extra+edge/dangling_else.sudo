@@ -1,0 +1,91 @@
+>> Dangling ELSE binds to the nearest unmatched IF
+
+>> Case 1: else binds to inner IF
+IF TRUE THEN
+    IF FALSE THEN
+        PRINT "inner then"
+    ELSE
+        PRINT "inner else"
+    END IF
+ELSE
+    PRINT "outer else"
+END IF
+>> expect: inner else
+
+>> Case 2: else binds to outer IF (no inner else)
+IF TRUE THEN
+    IF FALSE THEN
+        PRINT "inner then"
+    END IF
+ELSE
+    PRINT "outer else"
+END IF
+
+>> Case 3: three levels, else at middle
+IF TRUE THEN
+    IF TRUE THEN
+        IF FALSE THEN
+            PRINT "deep then"
+        ELSE
+            PRINT "middle else"
+        END IF
+    END IF
+ELSE
+    PRINT "outer else"
+END IF
+>> expect: middle else
+
+>> Case 4: else only at outermost
+IF TRUE THEN
+    IF TRUE THEN
+        IF FALSE THEN
+            PRINT "deep then"
+        END IF
+    END IF
+ELSE
+    PRINT "outer else"
+END IF
+
+>> Case 5: multiple else at different levels
+IF FALSE THEN
+    PRINT "outer then"
+ELSE
+    IF TRUE THEN
+        PRINT "inner then"
+    ELSE
+        PRINT "inner else"
+    END IF
+END IF
+>> expect: inner then
+
+>> Case 6: chained IF-ELSE-IF pattern
+IF FALSE THEN
+    PRINT "first"
+ELSE
+    IF FALSE THEN
+        PRINT "second"
+    ELSE
+        PRINT "third"
+    END IF
+END IF
+>> expect: third
+
+>> Case 7: nested in ELSE branch
+IF FALSE THEN
+    PRINT "unexpected"
+ELSE
+    IF TRUE THEN
+        PRINT "else branch then"
+    ELSE
+        PRINT "else branch else"
+    END IF
+END IF
+>> expect: else branch then
+
+>> Case 8: no else at any level
+IF FALSE THEN
+    IF FALSE THEN
+        PRINT "never"
+    END IF
+END IF
+>> No output expected

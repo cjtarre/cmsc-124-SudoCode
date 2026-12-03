@@ -1,0 +1,19 @@
+>> Test logicals short-circuit
+
+PRINT FALSE AND (1 / 0 > 0)
+>> expect: false
+
+PRINT TRUE OR (1 / 0 > 0)
+>> expect: true
+
+PRINT TRUE AND FALSE
+>> expect: false
+
+PRINT FALSE OR TRUE
+>> expect: true
+
+PRINT TRUE XOR TRUE
+>> expect: false
+
+PRINT TRUE XOR FALSE
+>> expect: true

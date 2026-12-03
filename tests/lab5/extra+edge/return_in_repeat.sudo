@@ -1,0 +1,17 @@
+>> RETURN exits a function from inside REPEAT
+FUNCTION repeat_until_found(target)
+    INITIALIZE i <- 1
+    REPEAT
+        IF i = target THEN
+            RETURN "found at " + i
+        END IF
+        SET i <- i + 1
+    UNTIL i > 10
+    END REPEAT
+    RETURN "not found"
+END FUNCTION
+
+PRINT repeat_until_found(3)
+PRINT repeat_until_found(15)
+>> expect: found at 3
+>> expect: not found

@@ -1,0 +1,32 @@
+>> List prime numbers up to a limit and report how many were found.
+
+FUNCTION isPrime(number)
+    IF number < 2 THEN
+        RETURN FALSE
+    END IF
+
+    FOR divisor IN 2 TO number - 1 DO
+        IF number MOD divisor = 0 THEN
+            RETURN FALSE
+        END IF
+    END FOR
+
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION printPrimes(limit)
+    INITIALIZE count <- 0
+    PRINT "Prime numbers up to " + limit + ":"
+
+    FOR candidate IN 2 TO limit DO
+        IF isPrime(candidate) THEN
+            PRINT candidate
+            SET count <- count + 1
+        END IF
+    END FOR
+
+    RETURN count
+END FUNCTION
+
+INITIALIZE total <- printPrimes(20)
+PRINT "Total primes: " + total

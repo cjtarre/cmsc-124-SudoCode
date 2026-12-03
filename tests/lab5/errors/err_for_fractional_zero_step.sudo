@@ -1,0 +1,6 @@
+>> A fractional step must still advance the loop
+
+FOR i IN 1 TO 2 STEP 0 DO
+    PRINT i
+END FOR
+>> expect runtime error: FOR STEP cannot be zero.

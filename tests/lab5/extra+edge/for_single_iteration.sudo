@@ -1,0 +1,5 @@
+>> FOR start equal to end executes once
+FOR i IN 3 TO 3 DO
+    PRINT i
+END FOR
+>> expect: 3

@@ -1,0 +1,11 @@
+>> Subroutines cannot share a name in the same scope
+
+FUNCTION duplicate()
+    RETURN 1
+END FUNCTION
+
+FUNCTION duplicate()
+    RETURN 2
+END FUNCTION
+
+>> expect runtime error: Subroutine 'duplicate' is already defined in this scope.

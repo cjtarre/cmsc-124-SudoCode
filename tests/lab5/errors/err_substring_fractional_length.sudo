@@ -1,0 +1,5 @@
+>> SUBSTRING LENGTH must be a whole number
+
+PRINT SUBSTRING("abc", 1, 1.5)
+
+>> expect runtime error: [Line 3] Runtime Error: SUBSTRING expects a whole number for LENGTH.

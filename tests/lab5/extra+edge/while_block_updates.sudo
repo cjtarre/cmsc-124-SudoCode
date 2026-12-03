@@ -1,0 +1,12 @@
+>> WHILE updates variables captured by a block
+
+INITIALIZE total <- 0
+INITIALIZE n <- 1
+WHILE n <= 3 DO
+    BEGIN
+        SET total <- total + n
+    END
+    SET n <- n + 1
+END WHILE
+PRINT total
+>> expect: 6

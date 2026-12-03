@@ -1,0 +1,17 @@
+>> Mutually recursive functions call each other
+FUNCTION is_even(n)
+    IF n = 0 THEN RETURN TRUE END IF
+    RETURN is_odd(n - 1)
+END FUNCTION
+
+FUNCTION is_odd(n)
+    IF n = 0 THEN RETURN FALSE END IF
+    RETURN is_even(n - 1)
+END FUNCTION
+
+PRINT is_even(4)
+PRINT is_odd(5)
+PRINT is_even(3)
+>> expect: true
+>> expect: true
+>> expect: false

@@ -1,0 +1,28 @@
+>> Test conditionals branching result
+
+IF TRUE THEN
+    PRINT "then"
+ELSE
+    PRINT "unexpected"
+END IF
+>> expect: then
+
+IF FALSE THEN
+    PRINT "unexpected"
+ELSE
+    PRINT "else"
+END IF
+>> expect: else
+
+IF FALSE THEN
+    PRINT "unexpected"
+END IF
+
+IF TRUE THEN
+    IF FALSE THEN
+        PRINT "unexpected"
+    ELSE
+        PRINT "nested"
+    END IF
+END IF
+>> expect: nested

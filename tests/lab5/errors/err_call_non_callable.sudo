@@ -1,0 +1,4 @@
+INITIALIZE number <- 10
+PRINT number()
+
+>> expect runtime error: Can only call functions and procedures.

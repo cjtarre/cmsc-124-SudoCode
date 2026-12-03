@@ -1,0 +1,5 @@
+>> SUBSTRING rejects a negative START
+
+PRINT SUBSTRING("abc", -1, 1)
+
+>> expect runtime error: [Line 3] Runtime Error: SUBSTRING is 1-indexed.

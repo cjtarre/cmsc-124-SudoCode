@@ -1,0 +1,13 @@
+>> SUBSTRING native function
+
+>> Extract from the beginning and middle
+PRINT SUBSTRING("SudoCode", 1, 4)
+>> expect: Sudo
+
+PRINT SUBSTRING("SudoCode", 5, 4)
+>> expect: Code
+
+>> Evaluate source and range expressions
+INITIALIZE source <- "abcdef"
+PRINT SUBSTRING(source, 1 + 2, 2)
+>> expect: cd

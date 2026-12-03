@@ -1,0 +1,9 @@
+>> Recursive function calculates a factorial
+FUNCTION factorial(n)
+    IF n <= 1 THEN
+        RETURN 1
+    END IF
+    RETURN n * factorial(n - 1)
+END FUNCTION
+PRINT factorial(5)
+>> expect: 120

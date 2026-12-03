@@ -1,0 +1,4 @@
+FOR i IN 1 TO 5 STEP 0 DO
+    PRINT i
+END FOR
+>> expect runtime error: FOR STEP cannot be zero.

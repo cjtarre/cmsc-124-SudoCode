@@ -1,0 +1,4 @@
+>> Calls to undeclared subroutines report an undefined variable
+
+PRINT missing()
+>> expect runtime error: Undefined variable 'missing'

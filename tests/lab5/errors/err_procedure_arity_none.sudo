@@ -1,0 +1,8 @@
+>> PROCEDURE arity checking none
+
+PROCEDURE no_args()
+    PRINT "no args"
+END PROCEDURE
+
+no_args(1)
+>> expect runtime error: Expected 0 arguments but got 1.

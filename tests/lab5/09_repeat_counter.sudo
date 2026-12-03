@@ -1,0 +1,9 @@
+>> REPEAT counter reaches its stopping condition
+
+INITIALIZE attempts <- 0
+REPEAT
+    SET attempts <- attempts + 1
+UNTIL attempts = 3
+END REPEAT
+PRINT attempts
+>> expect: 3

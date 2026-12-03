@@ -1,0 +1,5 @@
+>> SUBSTRING rejects ranges that cause integer overflow
+
+PRINT SUBSTRING("hello", 2, 2147483647)
+
+>> expect runtime error: [Line 3] Runtime Error: SUBSTRING range exceeds SOURCE.

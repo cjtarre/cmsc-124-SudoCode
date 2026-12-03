@@ -13,7 +13,7 @@ public record Error(string k, string m, Token? t = null) {
 }
 
 // error handler class
-class ErrorHandler {
+public class ErrorHandler {
     private readonly List<Error> _items = [];
     public IReadOnlyList<Error> Items => _items;
     public bool HasErrors => _items.Count > 0;

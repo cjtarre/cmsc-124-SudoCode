@@ -1,0 +1,14 @@
+>> A procedure may call a procedure declared earlier
+
+PROCEDURE first()
+    PRINT "first"
+END PROCEDURE
+
+PROCEDURE second()
+    first()
+    PRINT "second"
+END PROCEDURE
+
+second()
+>> expect: first
+>> expect: second

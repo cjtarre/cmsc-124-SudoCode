@@ -1,0 +1,6 @@
+>> A negative step skips an increasing range
+
+FOR i IN 1 TO 5 STEP -2 DO
+    PRINT "unexpected"
+END FOR
+>> expect nothing

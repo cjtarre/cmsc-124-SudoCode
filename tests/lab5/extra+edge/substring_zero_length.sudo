@@ -1,0 +1,2 @@
+PRINT SUBSTRING("abc", 2, 0) + "!"
+>> expect: !

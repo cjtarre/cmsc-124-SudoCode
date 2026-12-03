@@ -1,0 +1,6 @@
+>> REPEAT executes at least once
+REPEAT
+    PRINT "once"
+UNTIL TRUE
+END REPEAT
+>> expect: once

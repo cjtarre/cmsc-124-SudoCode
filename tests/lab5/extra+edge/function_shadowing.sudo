@@ -1,0 +1,14 @@
+>> Local subroutine declaration shadows a global subroutine
+FUNCTION shadow()
+    RETURN "global"
+END FUNCTION
+
+BEGIN
+    FUNCTION shadow()
+        RETURN "local"
+    END FUNCTION
+    PRINT shadow()
+END
+PRINT shadow()
+>> expect: local
+>> expect: global

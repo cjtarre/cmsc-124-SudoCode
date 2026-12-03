@@ -1,0 +1,5 @@
+>> SUBSTRING requires exactly three arguments
+
+PRINT SUBSTRING("abc", 1)
+
+>> expect runtime error: [Line 3] Runtime Error: Expected 3 arguments but got 2.

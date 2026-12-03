@@ -1,0 +1,5 @@
+>> SUBSTRING rejects a range ending past SOURCE
+
+PRINT SUBSTRING("abc", 3, 2)
+
+>> expect runtime error: [Line 3] Runtime Error: SUBSTRING range exceeds SOURCE.

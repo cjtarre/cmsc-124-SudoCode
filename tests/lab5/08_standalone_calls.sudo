@@ -1,0 +1,11 @@
+>> Standalone function calls discard their return values.
+
+FUNCTION identity(n)
+    RETURN n
+END FUNCTION
+
+identity(42)
+
+PRINT "Done"
+
+>> expect: Done

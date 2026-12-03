@@ -1,0 +1,5 @@
+>> SUBSTRING rejects START beyond integer range
+
+PRINT SUBSTRING("hello", 2147483648, 1)
+
+>> expect runtime error: [Line 3] Runtime Error: SUBSTRING range exceeds SOURCE.

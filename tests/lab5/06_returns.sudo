@@ -1,0 +1,23 @@
+>> Test early and implicit returns.
+
+FUNCTION absolute(n)
+    IF n < 0 THEN
+        RETURN -n
+    END IF
+    RETURN n
+END FUNCTION
+
+PRINT absolute(-7)
+PRINT absolute(4)
+
+>> Statements after RETURN must not execute.
+FUNCTION early()
+    RETURN 42
+    PRINT "unreachable"
+END FUNCTION
+
+PRINT early()
+
+>> expect: 7
+>> expect: 4
+>> expect: 42

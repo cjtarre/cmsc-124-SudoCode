@@ -1,0 +1,102 @@
+>> PROCEDURE RETURN behavior
+
+>> Procedure with early RETURN (discards value)
+PROCEDURE find_first_even(limit)
+    INITIALIZE i <- 1
+    WHILE i <= limit DO
+        IF i MOD 2 = 0 THEN
+            RETURN i  >> value discarded for procedures
+        END IF
+        SET i <- i + 1
+    END WHILE
+    RETURN  >> implicit nil
+END PROCEDURE
+
+PRINT "First even up to 10:"
+find_first_even(10)
+>> expect: First even up to 10:
+
+>> Procedure with bare RETURN
+PROCEDURE print_positive(n)
+    IF n <= 0 THEN
+        RETURN  >> early exit, no value
+    END IF
+    PRINT "Positive: " + n
+END PROCEDURE
+
+print_positive(5)
+>> expect: Positive: 5
+
+print_positive(-3)
+>> No output (early return)
+
+print_positive(0)
+>> No output (early return)
+
+>> Procedure returning from nested block
+PROCEDURE nested_return(flag)
+    BEGIN
+        IF flag THEN
+            RETURN "from block"
+        END IF
+        PRINT "block continued"
+    END
+    PRINT "after block"
+END PROCEDURE
+
+nested_return(TRUE)
+nested_return(FALSE)
+>> expect: block continued
+>> expect: after block
+
+>> Procedure with RETURN in loop
+PROCEDURE countdown_early(n, stop_at)
+    WHILE n > 0 DO
+        IF n = stop_at THEN
+            RETURN "stopped at " + n
+        END IF
+        PRINT n
+        SET n <- n - 1
+    END WHILE
+    RETURN "completed"
+END PROCEDURE
+
+countdown_early(5, 3)
+>> expect: 5
+>> expect: 4
+
+>> Procedure calling another procedure with RETURN
+PROCEDURE inner()
+    RETURN "inner done"
+END PROCEDURE
+
+PROCEDURE outer()
+    PRINT "before inner"
+    inner()
+    PRINT "after inner"  >> should not execute
+END PROCEDURE
+
+outer()
+>> expect: before inner
+>> expect: after inner
+
+>> Procedure RETURN value type doesn't matter (always discarded)
+PROCEDURE returns_number()
+    RETURN 42
+END PROCEDURE
+
+PROCEDURE returns_string()
+    RETURN "ignored"
+END PROCEDURE
+
+PROCEDURE returns_function()
+    FUNCTION inner()
+        RETURN "hi"
+    END FUNCTION
+    RETURN inner
+END PROCEDURE
+
+returns_number()
+returns_string()
+returns_function()
+>> No output expected (all discarded)

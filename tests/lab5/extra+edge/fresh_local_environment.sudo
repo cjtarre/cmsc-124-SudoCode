@@ -1,0 +1,6 @@
+FUNCTION increment(n)
+    INITIALIZE result <- n + 1
+    RETURN result
+END FUNCTION
+PRINT increment(5) * 100 + increment(10)
+>> expect: 611

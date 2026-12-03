@@ -1,0 +1,10 @@
+>> FOR loop variable shadows and does not replace an outer variable
+INITIALIZE i <- 999
+FOR i IN 1 TO 3 DO
+    PRINT "inner: " + i
+END FOR
+PRINT "outer: " + i
+>> expect: inner: 1
+>> expect: inner: 2
+>> expect: inner: 3
+>> expect: outer: 999

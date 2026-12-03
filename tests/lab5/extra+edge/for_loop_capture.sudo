@@ -1,0 +1,20 @@
+>> Verify retained FOR loop bindings
+INITIALIZE first <- NIL
+INITIALIZE last <- NIL
+
+FOR i IN 1 TO 3 DO
+    FUNCTION capture()
+        RETURN i
+    END FUNCTION
+
+    IF i = 1 THEN
+        SET first <- capture
+    ELSE
+        SET last <- capture
+    END IF
+END FOR
+
+PRINT first()
+PRINT last()
+>> expect: 3
+>> expect: 3

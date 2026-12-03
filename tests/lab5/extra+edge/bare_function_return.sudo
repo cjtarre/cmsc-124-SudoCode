@@ -1,0 +1,7 @@
+>> Bare RETURN produces NIL in a function
+
+FUNCTION finish()
+    RETURN
+END FUNCTION
+PRINT finish()
+>> expect: nil

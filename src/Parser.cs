@@ -1,10 +1,9 @@
 class Parser {
-    // fields and properties
+    // private fields and properties
     private readonly IReadOnlyList<Token> _tokens = [];
     private readonly ErrorHandler _error;
 
-    // Track the current token and expression boundaries.
-    private int _current = 0;
+    private int _current = 0; // track current token and expression boundaries
     private int? _expressionLine = null; // Restrict legacy expressions to one line.
 
     // constructor
@@ -23,9 +22,8 @@ class Parser {
     // helper methods
     private bool Match (params TokenType[] types) { // checks and advances if true
         // do not consume tokens belonging to the next expression
-        if (_expressionLine != null && Peek().Line != _expressionLine) {
+        if (_expressionLine != null && Peek().Line != _expressionLine)
             return false;
-        }
 
         foreach (TokenType type in types) {
             if (Check(type)) {
@@ -46,7 +44,6 @@ class Parser {
     private Token Consume(TokenType type, string message) {
         if (_expressionLine != null && Peek().Line != _expressionLine)
             throw Error(message, Peek());
-        
         if (Check(type)) return Advance();
         throw Error(message, Peek());
     }
@@ -60,12 +57,9 @@ class Parser {
                 _expr.Add(Expression());
 
                 // only one expression is allowed per line
-                if (!IsAtEnd() && Peek().Line == _expressionLine) {
+                if (!IsAtEnd() && Peek().Line == _expressionLine)
                     throw Error("Expected end of expression.", Peek());
-                }
-            }
-            // attempt to recover at the next line
-            catch (ParseError) { Synchronize(); }
+            } catch (ParseError) { Synchronize(); } // attempt to recover at the next line
         }
         return new Expr.Sequence(_expr);
     }
@@ -74,128 +68,241 @@ class Parser {
     // Allow bare expressions only when running in REPL mode.
     public IReadOnlyList<Statement> RunStatements(bool allowExpressions = false) {
         List<Statement> statements = [];
-
-        // Allow Lab 4 expressions to span multiple lines.
-        _expressionLine = null;
+        _expressionLine = null; // Lab 4: allow multi-line expressions
 
         while (!IsAtEnd()) {
             int start = _current;
 
-            try {
-                statements.Add(ParseStatement(allowExpressions));
-            }
-            catch (ParseError) {
-                // Ensure recovery always makes progress.
-                if (_current == start && !IsAtEnd())
-                    Advance();
-
-                // Continue parsing to collect additional syntax errors.
-                SynchronizeStatements();
+            try { statements.Add(ParseStatement(allowExpressions)); }
+            catch (ParseError) { // ensure recovery always makes progress
+                if (_current == start && !IsAtEnd()) Advance();
+                SynchronizeStatements(); // continue parse for additional syntax errors
             }
         }
-
         return statements;
     }
 
     // Identify the statement from its opening keyword.
     private Statement ParseStatement(bool allowExpressions = false) {
-        if (Match(TokenType.INITIALIZE))
-            return ParseInitialize();
+		// control flow
+        if (Match(TokenType.IF)) 		return ParseIf();
+        if (Match(TokenType.WHILE)) 	return ParseWhile();
+        if (Match(TokenType.FOR)) 		return ParseFor();
+        if (Match(TokenType.REPEAT)) 	return ParseRepeat();
 
-        if (Match(TokenType.SET))
-            return ParseSet();
+        if (Match(TokenType.FUNCTION))	return ParseSubroutine(
+										Statement.SubroutineType.Function);
+        if (Match(TokenType.PROCEDURE))	return ParseSubroutine(
+										Statement.SubroutineType.Procedure);
+        if (Match(TokenType.RETURN)) 	return ParseReturn();
+
+		// variables
+        if (Match(TokenType.INITIALIZE)) return ParseInitialize();
+        if (Match(TokenType.SET)) 		return ParseSet();
 
         if (Match(TokenType.PRINT, TokenType.OUTPUT))
             return new Statement.Print(Expression());
 
         // BEGIN creates a new nested scope.
-        if (Match(TokenType.BEGIN))
-            return ParseBlock();
+        if (Match(TokenType.BEGIN)) 	return ParseBlock();
 
+		// IDENTIFIER <- value
         if (Check(TokenType.IDENTIFIER) && Peek(1).Type == TokenType.ASSIGN)
             return new Statement.Expression(Expression());
 
-        // Treat bare expressions as statements only in REPL mode.
-        if (allowExpressions)
-            return new Statement.Expression(Expression());
+        // Allow standalone subroutine calls in statement programs.
+        if (!allowExpressions 
+			&& Check(TokenType.IDENTIFIER)
+			&& Peek(1).Type == TokenType.LEFT_PAREN) {
+            
+			Token start = Peek();
+            Expr expression = Expression();
+            if (expression is not Expr.Call)
+                throw Error("Expected a standalone subroutine call.", start);
+            return new Statement.Expression(expression);
+        }
 
+        // REPL: bare expressions as statements
+        if (allowExpressions) return new Statement.Expression(Expression());
         throw Error("Expected a statement.", Peek());
     }
 
     // Parse a variable declaration:
     // INITIALIZE variable <- expression
     private Statement ParseInitialize() {
-        // Read the variable name after INITIALIZE.
-        Token name = Consume(
-            TokenType.IDENTIFIER,
-            "Expected variable name after INITIALIZE."
-        );
+		// variable name
+        Token name = Consume(TokenType.IDENTIFIER,
+            "Expected variable name after INITIALIZE." );
 
-        // Require the assignment operator before the initial value.
-        Consume(
-            TokenType.ASSIGN,
-            "Expected '<-' after variable name."
-        );
+        // assignment
+        Consume(TokenType.ASSIGN, "Expected '<-' after variable name.");
 
-        // Parse the initial value and create the declaration node.
+        // initial value and create the declaration node
         return new Statement.Initialize(name, Expression());
     }
 
     // Parse an assignment to an existing variable:
     // SET variable <- expression
+	// (same structure as ParseInitialize)
     private Statement ParseSet() {
-        // Read the variable name after SET.
-        Token name = Consume(
-            TokenType.IDENTIFIER,
-            "Expected variable name after SET."
-        );
-
-        // Require the assignment operator before the new value.
-        Consume(
-            TokenType.ASSIGN,
-            "Expected '<-' after variable name."
-        );
-
-        // Parse the new value and create the assignment node.
+        Token name = Consume(TokenType.IDENTIFIER,
+            "Expected variable name after SET.");
+        Consume(TokenType.ASSIGN, "Expected '<-' after variable name.");
         return new Statement.Set(name, Expression());
     }
 
-    // Parse statements inside BEGIN ... END.
-    // Each nested block handles its own syntax errors.
-    private Statement ParseBlock() {
-        List<Statement> statements = [];
+    // Parse IF condition THEN ... [ELSE ...] END IF.
+    private Statement ParseIf() {
+        Expr condition = Expression();
+        Consume(TokenType.THEN, "Expected THEN after condition.");
 
-        while (!Check(TokenType.END) && !IsAtEnd()) {
-            int start = _current;
+        // THEN body. ends at ELSE / END.
+        Statement thenBranch = new Statement.Block(
+			ParseBody(TokenType.ELSE, TokenType.END));
 
-            try {
-                statements.Add(ParseStatement());
-            }
-            catch (ParseError) {
-                // Avoid repeatedly parsing the same invalid token.
-                if (_current == start && !IsAtEnd())
-                    Advance();
+        Statement? elseBranch = null; // optional ELSE
+        if (Match(TokenType.ELSE))
+            elseBranch = new Statement.Block(ParseBody(TokenType.END));
 
-                SynchronizeStatements();
-            }
+        Consume(TokenType.END, "Expected END IF.");
+        Consume(TokenType.IF, "Expected IF after END.");
+        return new Statement.If(condition, thenBranch, elseBranch);
+    }
+
+    // Parse WHILE condition DO ... END WHILE.
+	// condition before body
+    private Statement ParseWhile() {
+        Expr condition = Expression();
+        Consume(TokenType.DO, "Expected DO after condition.");
+
+        Statement body = new Statement.Block(ParseBody(TokenType.END));
+
+        Consume(TokenType.END, "Expected END WHILE.");
+        Consume(TokenType.WHILE, "Expected WHILE after END.");
+        return new Statement.While(condition, body);
+    }
+
+    // Parse REPEAT ... UNTIL condition END REPEAT.
+	// condition after body
+    private Statement ParseRepeat() {
+        Statement body = new Statement.Block(
+			ParseBody(TokenType.UNTIL, TokenType.END));
+        Consume(TokenType.UNTIL, "Expected UNTIL after repeat body.");
+        
+		Expr condition = Expression();
+
+        Consume(TokenType.END, "Expected END REPEAT.");
+        Consume(TokenType.REPEAT, "Expected REPEAT after END.");
+        return new Statement.Repeat(body, condition);
+    }
+
+    // Parse FOR variable IN start TO end [STEP step] DO ... END FOR.
+    private Statement ParseFor() {
+        Token variable = Consume(TokenType.IDENTIFIER, "Expected loop variable.");
+        Consume(TokenType.IN, "Expected IN after loop variable.");
+
+        Expr start = Expression();
+        Consume(TokenType.TO, "Expected TO after starting value.");
+
+        Expr end = Expression();
+        Expr? step = null; // STEP unspecified, evaluator uses default
+        if (Match(TokenType.STEP)) step = Expression();
+
+        Consume(TokenType.DO, "Expected DO after loop range.");
+        Statement body = new Statement.Block(
+			ParseBody(TokenType.END));
+
+        Consume(TokenType.END, "Expected END FOR.");
+        Consume(TokenType.FOR, "Expected FOR after END.");
+        return new Statement.For(variable, start, end, step, body);
+    }
+
+    // Parse a function or procedure declaration.
+    private Statement ParseSubroutine(Statement.SubroutineType type) {
+        Token name = Consume(TokenType.IDENTIFIER, "Expected subroutine name.");
+        Consume(TokenType.LEFT_PAREN, "Expected '(' after subroutine name.");
+
+        // get parameters, if any: `(...)`
+        List<Token> parameters = [];
+        if (!Check(TokenType.RIGHT_PAREN)) {
+            do {
+                parameters.Add(
+                    Consume(TokenType.IDENTIFIER, "Expected parameter name.")
+                );
+            } while (Match(TokenType.COMMA));
         }
+        Consume(TokenType.RIGHT_PAREN, "Expected ')' after parameters.");
 
-        // Every BEGIN must have a matching END.
+        List<Statement> body = ParseBody(TokenType.END);
+
+        // match closing keyword with correct type
+        TokenType closingType = type == Statement.SubroutineType.Function
+            ? TokenType.FUNCTION
+            : TokenType.PROCEDURE;
+        Consume(TokenType.END, "Expected END after subroutine body.");
+        Consume(closingType, $"Expected {closingType} after END.");
+        return new Statement.Subroutine(type, name, parameters, body);
+    }
+
+    // Parse RETURN with an optional expression.
+    private Statement ParseReturn() {
+        Token keyword = Previous();
+        Expr? value = null;
+
+        if (!IsAtEnd() &&
+    		// return value must have same line as RETURN
+            Peek().Line == keyword.Line &&
+        	// don't consume next statement or terminator
+            !IsStatementStart() &&
+            !Check(TokenType.END) &&
+            !Check(TokenType.ELSE) &&
+            !Check(TokenType.UNTIL)) {
+            value = Expression();
+        }
+        return new Statement.Return(keyword, value);
+    }
+
+    // Parse statements inside BEGIN ... END.
+    private Statement ParseBlock() {
+        List<Statement> statements = ParseBody(TokenType.END);
         Consume(TokenType.END, "Expected END after block.");
-
         return new Statement.Block(statements);
     }
 
+    // Parse a statement body until a specified terminator.
+    private List<Statement> ParseBody(params TokenType[] terminators) {
+        List<Statement> statements = [];
+
+        // ignore terminator: enclosing parser consumes that
+        while (!IsAtEnd() && !terminators.Any(Check)) {
+            int start = _current;
+
+            try { statements.Add(ParseStatement()); }
+            catch (ParseError) { // prevent parsing same invalid token
+                if (_current == start && !IsAtEnd()) Advance();
+                SynchronizeStatements();
+            }
+        }
+        return statements;
+    }
+
     private void Synchronize() {
-        Advance();                  // consume the erroneous token
-        while (!IsAtEnd()) {        // keep advancing until we find a statement boundary (by line for now)
+        Advance();                  // consume invalid token
+        while (!IsAtEnd()) {        // advance until statement boundary (by line for now)
             if (Previous().Line != Peek().Line) return;
             Advance();
         }
     }
 
-    // Identify valid starting tokens for Lab 4 statements.
+    // Identify valid statement starting tokens.
     private bool IsStatementStart() =>
+        Check(TokenType.IF) ||
+        Check(TokenType.WHILE) ||
+        Check(TokenType.FOR) ||
+        Check(TokenType.REPEAT) ||
+        Check(TokenType.FUNCTION) ||
+        Check(TokenType.PROCEDURE) ||
+        Check(TokenType.RETURN) ||
         Check(TokenType.INITIALIZE) ||
         Check(TokenType.SET) ||
         Check(TokenType.PRINT) ||
@@ -204,11 +311,10 @@ class Parser {
 
     // Recover at the next statement or block boundary.
     private void SynchronizeStatements() {
-        // Skip invalid tokens until a valid boundary is found.
-        while (!IsAtEnd()) {
-            if (IsStatementStart() || Check(TokenType.END))
+        while (!IsAtEnd()) { // skip invalid tokens until valid boundary
+            if (IsStatementStart() || Check(TokenType.END) ||
+                Check(TokenType.ELSE) || Check(TokenType.UNTIL))
                 return;
-
             Advance();
         }
     }
@@ -232,7 +338,10 @@ class Parser {
         while (Match(TokenType.OR, TokenType.XOR)) {    // left associative
             Token op = Previous();
             Expr right = LogicalAnd();                  // drop down to the next precedence level to parse the right-hand side of the logical operation
-            expr = new Expr.Binary(expr, op, right);    // build a new binary expression node with the left and right operands and the operator
+            // OR short-circuits, while XOR requires both operands.
+            expr = op.Type == TokenType.OR
+                ? new Expr.Logical(expr, op, right)
+                : new Expr.Binary(expr, op, right);
         }
         return expr;
     }
@@ -241,7 +350,7 @@ class Parser {
         while (Match(TokenType.AND)) {
             Token op = Previous();
             Expr right = LogicalNot();
-            expr = new Expr.Binary(expr, op, right);
+            expr = new Expr.Logical(expr, op, right);
         }
         return expr;
     }
@@ -289,7 +398,8 @@ class Parser {
         return Power();
     }
     private Expr Power() {
-        Expr expr = Primary();
+        // Calls bind more tightly than exponentiation.
+        Expr expr = Call();
         if (Match(TokenType.EXP)) {
             Token op = Previous();
             Expr right = Power(); 
@@ -298,17 +408,40 @@ class Parser {
         return expr;
     }
 
+    // Parse subroutine calls after the callee expression.
+    private Expr Call() {
+        Expr expr = Primary();
+
+        // Repeated parentheses allow chained call expressions.
+        while (Match(TokenType.LEFT_PAREN))
+            expr = FinishCall(expr);
+        return expr;
+    }
+
+    // Parse the argument list and closing parenthesis.
+    private Expr FinishCall(Expr callee) {
+        // Arguments are expressions, not just literal values.
+        List<Expr> args = [];
+
+        if (!Check(TokenType.RIGHT_PAREN)) {
+            do {
+                args.Add(Expression());
+            } while(Match(TokenType.COMMA));
+        }
+        Token paren = Consume(TokenType.RIGHT_PAREN, "Expected ')' after arguments.");
+        return new Expr.Call(callee, paren, args);
+    }
+
     // evaluates the atomic items in the grammar (literals, identifiers, and parenthesized expressions)
     private Expr Primary() {
         if (Match(TokenType.FALSE))     return new Expr.Literal(false);
         if (Match(TokenType.TRUE))      return new Expr.Literal(true);
         if (Match(TokenType.NIL))       return new Expr.Literal(null);
-        if (Match(TokenType.NUMBER, TokenType.STRING)) {
-            return new Expr.Literal(Previous().Literal);
-        }
-        if (Match(TokenType.IDENTIFIER)) {
-            return new Expr.Variable(Previous());
-        }
+        
+		if (Match(TokenType.NUMBER, TokenType.STRING)) 
+    		return new Expr.Literal(Previous().Literal);
+        if (Match(TokenType.IDENTIFIER)) return new Expr.Variable(Previous());
+        
         if (Match(TokenType.LEFT_PAREN)) {
             Expr expr = Expression();
             Consume(TokenType.RIGHT_PAREN, "Expected ')' after expression.");

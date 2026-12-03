@@ -1,19 +1,18 @@
-using System.Globalization;
-
-class Evaluator {
-    // Store either an expression program or a statement program.
+public class Evaluator {
+    // private fields
     private readonly Expr? _AST;
     private readonly IReadOnlyList<Statement>? _statements;
     private readonly ErrorHandler _error;
     private readonly bool _allowImplicitAssignment;
 
-    // Track the current scope during execution.
     private SudoEnvironment _environment;
-
-    // Store results for the existing expression evaluator.
+    private int _callDepth = 0;
     private readonly List<object?> _results = new();
 
-    // Labs 2 and 3: evaluate expressions.
+	// exposed read-only
+	public SudoEnvironment Environment => _environment;
+
+    // Lab 2+3 configuration: evaluate expression
     public Evaluator(Expr ast, ErrorHandler error) {
         _AST = ast;
         _error = error;
@@ -21,7 +20,7 @@ class Evaluator {
         _environment = new SudoEnvironment();
     }
 
-    // Lab 4: execute statements using a shared environment.
+    // Lab 4: execute with shared environment
     public Evaluator(
         IReadOnlyList<Statement> statements,
         ErrorHandler error,
@@ -33,6 +32,11 @@ class Evaluator {
         _environment = environment ?? new SudoEnvironment();
     }
 
+    // Carry a return value out of nested statements.
+    private class ReturnSignal : Exception {
+        public object? Value { get; }
+        public ReturnSignal(object? value) { Value = value; }
+    }
 
     // error handling
     private class RuntimeError : Exception { public RuntimeError(string message) : base(message) {} }
@@ -44,8 +48,9 @@ class Evaluator {
         _error.Report("Runtime", message);
         return new RuntimeError(message);
     }
+	internal void RaiseRuntimeError(string message, Token token) => throw Error(message, token);
 
-    // Labs 2 and 3: evaluate expressions and collect their results.
+    // Labs 2+3: evaluate expressions and collect their results.
     public IReadOnlyList<object?> Run() {
         // Support both a sequence of expressions and a single expression.
         var _expr = _AST is Expr.Sequence s
@@ -56,34 +61,22 @@ class Evaluator {
             try {
                 object? result = Evaluate(expr);
                 _results.Add(result);
-            }
-            catch (RuntimeError) {
-                // Stop evaluating after the first runtime error.
-                break;
-            }
+            } catch (RuntimeError) { break; } // Stop on first runtime error.
         }
-
         return _results;
     }
 
-    // Execute a complete Lab 4 statement program.
+    // Lab 4: execute complete program.
     public void RunStatements(bool printExpressions = false) {
         if (_statements is null) return;
 
-        try {
+        try { // Print bare expression results only in REPL mode.
             foreach (Statement statement in _statements) {
-                // Print bare expression results only in REPL mode.
-                if (printExpressions && statement is Statement.Expression expr) {
-                    Console.WriteLine(StringMe(Evaluate(expr.Value)));
-                }
-                else {
-                    Execute(statement);
-                }
+                if (printExpressions && statement is Statement.Expression expr) 
+                    Console.WriteLine(Utils.StringMe(Evaluate(expr.Value)));
+                else Execute(statement);
             }
-        }
-        catch (RuntimeError) {
-            // Error already reported. Stop execution.
-        }
+        } catch (RuntimeError) { } // Error already reported. Stop execution.
     }
 
     // Execute one statement according to its type.
@@ -101,17 +94,48 @@ class Evaluator {
 
                 if (!_environment.TryAssign(s.Name.Lexeme, value))
                     throw Error($"Undefined variable '{s.Name.Lexeme}'", s.Name);
-
                 break;
 
             case Statement.Print s:
-                Console.WriteLine(StringMe(Evaluate(s.Value)));
+                Console.WriteLine(Utils.StringMe(Evaluate(s.Value)));
                 break;
 
+			// Expression statements do not print in file mode.
             case Statement.Expression s:
-                // Expression statements do not print in file mode.
                 Evaluate(s.Value);
                 break;
+
+            // Execute only the selected conditional branch.
+            case Statement.If s:
+                if (IsTruthy(Evaluate(s.Condition)))	Execute(s.ThenBranch);
+                else if (s.ElseBranch is not null)		Execute(s.ElseBranch);
+                break;
+
+            // Check the condition before each iteration.
+            case Statement.While s:
+                while (IsTruthy(Evaluate(s.Condition)))	Execute(s.Body);
+                break;
+
+            case Statement.For s:
+                ExecuteFor(s);
+                break;
+
+            // Execute the body at least once before checking the condition.
+            case Statement.Repeat s:
+                do Execute(s.Body); while (!IsTruthy(Evaluate(s.Condition)));
+                break;
+
+            case Statement.Subroutine s:
+                var callable = new UserCallable(s, _environment);
+
+                if (!_environment.TryDefine(s.Name.Lexeme, callable))
+                    throw Error($"Subroutine '{s.Name.Lexeme}' is already defined in this scope.", s.Name);
+                break;
+
+            case Statement.Return s:
+                if (_callDepth == 0)
+                    throw Error("RETURN outside a subroutine.", s.Keyword);
+                throw new ReturnSignal( s.Value is null ? null : Evaluate(s.Value) );
 
             case Statement.Block s:
                 ExecuteBlock(s.Statements);
@@ -119,20 +143,92 @@ class Evaluator {
         }
     }
 
-    // Execute a block in a temporary child scope.
-    private void ExecuteBlock(IReadOnlyList<Statement> statements) {
+    // Execute a numeric FOR loop in its own scope.
+    private void ExecuteFor(Statement.For s) {
+        // Evaluate the range and step once before entering the loop.
+        object? startValue = Evaluate(s.Start);
+        object? endValue = Evaluate(s.End);
+        object? stepValue = s.Step is null ? 1.0 : Evaluate(s.Step);
+
+        if (startValue is not double start ||
+            endValue is not double end ||
+            stepValue is not double step)
+            throw Error("FOR range and STEP must be numbers.", s.Variable);
+
+        // Reject non-finite values that could prevent normal termination.
+        if (!double.IsFinite(start) ||
+            !double.IsFinite(end) ||
+            !double.IsFinite(step))
+            throw Error("FOR range and STEP must be finite.", s.Variable);
+
+        // A zero step cannot advance the loop counter.
+        if (step == 0) throw Error("FOR STEP cannot be zero.", s.Variable);
+
+        SudoEnvironment previous = _environment;
+        try {
+            // Keep the loop variable local to the FOR scope.
+            _environment = new SudoEnvironment(previous);
+            _environment.TryDefine(s.Variable.Lexeme, start);
+
+            // Use an inclusive range in either direction.
+            for (double i = start; step > 0 ? i <= end : i >= end;) {
+                // Reuse the same loop binding across iterations.
+                _environment.TryAssign(s.Variable.Lexeme, i);
+                // The block creates a fresh child scope for its body.
+                Execute(s.Body);
+
+                // Detect floating-point steps that cannot advance the counter.
+                if (i == end) break;
+                double next = i + step;
+                if (next == i) 
+					throw Error("FOR STEP does not advance the loop.", s.Variable);
+                
+				i = next;
+            }
+        } finally { _environment = previous; } // restore enclosing scope regardless
+    }
+
+    // Execute a subroutine using its defining environment.
+    public object? ExecuteSubroutine(
+        UserCallable callable,
+        IReadOnlyList<object?> arguments
+    ) {
+        var declaration = callable.Declaration;
         SudoEnvironment previous = _environment;
 
         try {
-            _environment = new SudoEnvironment(previous);
+            // Each call receives a fresh local environment.
+            _environment = new SudoEnvironment(callable.Closure);
+            _callDepth++;
 
-            foreach (Statement statement in statements)
-                Execute(statement);
+            // Bind evaluated arguments to local parameters.
+            for (int i = 0; i < declaration.Parameters.Count; i++) {
+                Token parameter = declaration.Parameters[i];
+
+                if (!_environment.TryDefine(parameter.Lexeme, arguments[i]))
+                    throw Error($"Duplicate parameter '{parameter.Lexeme}'.", parameter);
+            }
+            foreach (Statement statement in declaration.Body) Execute(statement);
+            return null;
+            // A subroutine without an explicit return produces nil.
         }
-        finally {
-            // Restore the enclosing scope even after a runtime error.
+        catch (ReturnSignal signal) {
+            return declaration.Type == Statement.SubroutineType.Procedure
+                ? null
+                : signal.Value;
+        } finally { // restore enclosing scope regardless
+            _callDepth--;
             _environment = previous;
         }
+    }
+
+    // Execute a block in a temporary child scope.
+    private void ExecuteBlock(IReadOnlyList<Statement> statements) {
+        SudoEnvironment previous = _environment;
+        try {
+            _environment = new SudoEnvironment(previous);
+            foreach (Statement statement in statements) Execute(statement);
+        } finally { _environment = previous; } // restore enclosing scope regardless
     }
 
     // Evaluate an expression and return its resulting value.
@@ -144,14 +240,28 @@ class Evaluator {
             case Expr.Variable v:
                 if (_environment.TryGet(v.Name.Lexeme, out var envValue))
                     return envValue;
-
                 throw Error($"Undefined variable '{v.Name.Lexeme}'", v.Name);
 
+            case Expr.Call c: {
+                object? callee = Evaluate(c.Callee);
+                if (callee is not ICallable callable)
+                    throw Error("Can only call functions and procedures.", c.Paren);
 
-            case Expr.Assignment a:
-            {
+                if (c.Arguments.Count != callable.Arity)
+                    throw Error(
+                        $"Expected {callable.Arity} arguments but got {c.Arguments.Count}.",
+                        c.Paren
+                    );
+
+                // Evaluate arguments in the caller's environment.
+                List<object?> arguments = [];
+
+                foreach (Expr argument in c.Arguments) arguments.Add(Evaluate(argument));
+                return callable.Call(this, arguments, c.Paren);
+            }
+
+            case Expr.Assignment a:{
                 var assignedValue = Evaluate(a.Value);
-
                 if (!_environment.TryAssign(a.Name.Lexeme, assignedValue)) {
                     if (!_allowImplicitAssignment)
                         throw Error($"Undefined variable '{a.Name.Lexeme}'", a.Name);
@@ -159,15 +269,12 @@ class Evaluator {
                     if (!_environment.TryDefine(a.Name.Lexeme, assignedValue))
                         throw Error($"Variable '{a.Name.Lexeme}' is already initialized in this scope.", a.Name);
                 }
-
                 return assignedValue;
             }
             
-            case Expr.Unary u:
-            {
+            case Expr.Unary u: {
                 var right = Evaluate(u.Right);
-                switch (u.Operator.Type)
-                {
+                switch (u.Operator.Type) {
                     case TokenType.MINUS:   CheckNumberOperand(u.Operator, right);
                                             return -(double)right!;
                     case TokenType.NOT:     return !IsTruthy(right);
@@ -176,17 +283,29 @@ class Evaluator {
                 }
             }
 
+            case Expr.Logical l: {
+                var left = Evaluate(l.Left);
 
-            case Expr.Binary b:
-            {
+                // AND skips right when L false.
+                if (l.Operator.Type == TokenType.AND)
+                    return IsTruthy(left) && IsTruthy(Evaluate(l.Right));
+
+                // OR skips when true.
+                if (l.Operator.Type == TokenType.OR)
+                    return IsTruthy(left) || IsTruthy(Evaluate(l.Right));
+
+                throw Error($"Logical operator not implemented: {l.Operator.Lexeme}", l.Operator);
+            }
+
+            case Expr.Binary b: {
                 var left = Evaluate(b.Left);
                 var right = Evaluate(b.Right);
-                switch (b.Operator.Type)
-                {
-                    // arithmetic
+                switch (b.Operator.Type) {
+
+				// arithmetic
                     case TokenType.PLUS:
                         if (left is double lNum && right is double rNum)  return lNum + rNum;
-                        if (left is string || right is string)  return StringMe(left) + StringMe(right);
+                        if (left is string || right is string) return Utils.StringMe(left) + Utils.StringMe(right);
                         throw Error($"Operands must be two numbers or two strings for operator '{b.Operator.Lexeme}'", b.Operator);
                     
                     case TokenType.MINUS:       CheckNumberOperands(b.Operator, left, right);
@@ -207,7 +326,7 @@ class Evaluator {
                     case TokenType.EXP:         CheckNumberOperands(b.Operator, left, right);
                                                 return Math.Pow((double)left!, (double)right!);
 
-                    // comparison
+				// comparison
                     case TokenType.GREATER:     CheckNumberOperands(b.Operator, left, right);
                                                 return (double)left! > (double)right!;
 
@@ -220,11 +339,11 @@ class Evaluator {
                     case TokenType.LESSER_EQUAL:CheckNumberOperands(b.Operator, left, right);
                                                 return (double)left! <= (double)right!;
 
-                    // equality
+				// equality
                     case TokenType.EQUAL:       return IsEqual(left, right);
                     case TokenType.NOT_EQUAL:   return !IsEqual(left, right);
 
-                    // logical
+				// logical
                     case TokenType.AND:         return IsTruthy(left) && IsTruthy(right);
                     case TokenType.OR:          return IsTruthy(left) || IsTruthy(right);
                     case TokenType.XOR:         return IsTruthy(left) ^ IsTruthy(right);
@@ -234,21 +353,11 @@ class Evaluator {
                 }
             }
 
+			// flat out just dont include a line number for now
             default:
-            {   
-                // flat out just dont include a line number for now
-                throw Error($"Evaluation not implemented for expression type: {expr.GetType().Name}");
-            }
+            throw Error($"Evaluation not implemented for expression type: {expr.GetType().Name}");
         }
     }
-
-    // Convert a runtime value into its printable representation.
-    public static string StringMe(object? value) => value switch {
-        null => "nil",
-        bool b => b.ToString().ToLower(),
-        double d => d.ToString("G", CultureInfo.InvariantCulture),
-        _ => value.ToString()!
-    };
 
     // Determine whether a value is treated as true in logical operations.
     private bool IsTruthy(object? value) {
@@ -263,7 +372,6 @@ class Evaluator {
     private bool IsEqual(object? left, object? right) {
         if (left is null && right is null) return true;
         if (left is null || right is null) return false;
-
         return left.Equals(right);
     }
     

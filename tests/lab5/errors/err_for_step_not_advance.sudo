@@ -1,0 +1,8 @@
+>> FOR STEP that doesn't advance (e.g., step too small for floating point)
+INITIALIZE x <- 1.0
+FOR i IN 1 TO 10 STEP 0.0000000000000001 DO
+    SET x <- i
+END FOR
+PRINT x
+
+>> expect runtime error: FOR STEP does not advance the loop.
